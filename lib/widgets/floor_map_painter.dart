@@ -529,7 +529,33 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../data/floor_plan.dart';
+enum DoorSide { top, bottom, left, right }
+
+class FloorDoor {
+  final String id;
+  final Offset position;
+  final String roomId;
+  final String corridorId;
+  final double width;
+  final DoorSide side;
+
+  const FloorDoor({
+    required this.id,
+    required this.position,
+    required this.roomId,
+    required this.corridorId,
+    required this.width,
+    required this.side,
+  });
+}
+
+class FloorRoom {
+  final String id;
+  final String name;
+  final Rect bounds;
+
+  const FloorRoom(this.id, this.name, this.bounds);
+}
 
 class FloorMapPainter extends CustomPainter {
   final Offset userPosition;
@@ -710,6 +736,7 @@ class FloorMapPainter extends CustomPainter {
       wallWidth,
       unit,
     );
+  }
 
     _drawWallLine(
       canvas,
@@ -1205,22 +1232,8 @@ class FloorMapPainter extends CustomPainter {
     );
   }
 
-  void _drawBeacon(Canvas canvas, Offset position, String label, double unit) {
-    final beaconNumber = switch (label) {
-      'OUTSIDE' => 'B6',
-      'LAB' => 'B5',
-      'STAIRS' => 'B1',
-      'WASHROOM' => 'B4',
-      'CENTER L' => 'B2',
-      'CENTER R' => 'B3',
-      _ => label,
-    };
-
-    _drawWifiDevice(
-      canvas,
-      Offset(position.dx, position.dy - 6 * unit),
-      unit * 0.58,
-    );
+    final marker = Paint()
+      ..color = const Color(0xFF2563EB);
 
     final badgeRect = Rect.fromCenter(
       center: Offset(position.dx, position.dy + 30 * unit),
@@ -1263,18 +1276,22 @@ class FloorMapPainter extends CustomPainter {
     );
   }
 
-  void _drawCenteredText(
+  void _drawText(
     Canvas canvas,
     String text,
     Offset center,
     double fontSize,
-    FontWeight weight,
     Color color,
   ) {
     final painter = TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(color: color, fontSize: fontSize, fontWeight: weight),
+        style: TextStyle(
+          color: color,
+          fontSize: fontSize,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 1.2,
+        ),
       ),
       textDirection: TextDirection.ltr,
     );
@@ -1283,7 +1300,7 @@ class FloorMapPainter extends CustomPainter {
 
     painter.paint(
       canvas,
-      Offset(center.dx - painter.width / 2, center.dy - painter.height / 2),
+      center - Offset(painter.width / 2, painter.height / 2),
     );
   }
 

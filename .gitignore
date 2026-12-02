@@ -43,3 +43,20 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Environment variables and API secrets
+.env
+.env.*
+!.env.example
+
+# Local API key file
+/api key vision
+
+# Node dependencies
+**/node_modules/
+
+# Android generated build files
+/android/build/
+
+# Local Gradle backups
+*.backup

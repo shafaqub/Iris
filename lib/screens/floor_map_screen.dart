@@ -1,6 +1,8 @@
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/navigation_session.dart';
 import '../services/position_service.dart';
@@ -56,20 +58,31 @@ class _FloorMapScreenState extends State<FloorMapScreen> {
   }
 
   Future<void> updatePosition() async {
+    if (keyboardMode) return;
+
     final position = await positionService.getPosition();
 
-    if (position == null || !mounted) {
-      return;
-    }
+    if (position == null || !mounted) return;
+
+    // Do not replace the initial map position with the backend's
+    // placeholder position before a real detection is received.
+    if (position.location == 'Unknown') return;
+
+    if (keyboardMode) return;
+
+    final newPosition = Offset(position.x, position.y);
 
     setState(() {
-      userPosition = Offset(position.x, position.y);
+      userPosition = newPosition;
+      signalStatus = position.signalStatus;
     });
 
+    checkNearbyDoor(newPosition);
+
     debugPrint(
-      'Flutter position: '
-      '${position.location} '
-      '${position.x}, ${position.y}',
+      'Position: ${position.location} '
+      '${position.x}, ${position.y} | '
+      'Signal: ${position.signalStatus}',
     );
   }
 
@@ -79,6 +92,10 @@ class _FloorMapScreenState extends State<FloorMapScreen> {
     widget.session.removeListener(_handleSessionChanged);
     super.dispose();
   }
+
+  // ------------------------------------------------------------
+  // UI
+  // ------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -135,6 +152,27 @@ class _FloorMapScreenState extends State<FloorMapScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _directionButton(Icons.keyboard_arrow_up, 0, -1),
+        const SizedBox(height: 5),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _directionButton(Icons.keyboard_arrow_left, -1, 0),
+            const SizedBox(width: 5),
+            _directionButton(Icons.keyboard_arrow_down, 0, 1),
+            const SizedBox(width: 5),
+            _directionButton(Icons.keyboard_arrow_right, 1, 0),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -303,6 +341,43 @@ class _NavigationControls extends StatelessWidget {
           ),
           const Spacer(),
           const SizedBox(width: 48),
+        ],
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------
+// SIGNAL WARNING
+// ------------------------------------------------------------
+
+class _SignalWarning extends StatelessWidget {
+  const _SignalWarning();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFEEEE),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.red.shade300),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.warning_amber_rounded, color: Colors.red),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Signal lost — showing your last known position.',
+              style: TextStyle(
+                color: Colors.red,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
         ],
       ),
     );
