@@ -1,5 +1,5 @@
-import 'dart:convert';
 
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -22,8 +22,17 @@ class UserPosition {
 }
 
 class PositionService {
-  // Android emulator -> Windows host
-  static const String baseUrl = 'http://192.168.0.101:5000';
+  static String get baseUrl {
+    if (kIsWeb) {
+      return 'http://localhost:5000';
+    }
+
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2:5000';
+    }
+
+    return 'http://192.168.1.11:5000';
+  }
 
   static const String deviceId = 'user_001';
 
@@ -39,12 +48,9 @@ class PositionService {
       }
 
       final data = jsonDecode(response.body);
-
       final position = data['position'];
 
-      if (position == null) {
-        return null;
-      }
+      if (position == null) return null;
 
       return UserPosition(
         x: (position['x'] as num).toDouble(),
