@@ -1,15 +1,23 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../data/floor_plan.dart';
-import '../services/heading_service.dart';
+import '../models/navigation_session.dart';
 import '../services/position_service.dart';
+import '../widgets/assistant_microphone_button.dart';
 import '../widgets/floor_map_painter.dart';
 
 class FloorMapScreen extends StatefulWidget {
-  const FloorMapScreen({super.key});
+  const FloorMapScreen({
+    required this.session,
+    this.onMicrophonePressed,
+    this.onMuteChanged,
+    super.key,
+  });
+
+  final NavigationSession session;
+  final ValueChanged<NavigationSession>? onMicrophonePressed;
+  final ValueChanged<bool>? onMuteChanged;
 
   @override
   State<FloorMapScreen> createState() => _FloorMapScreenState();
@@ -17,54 +25,31 @@ class FloorMapScreen extends StatefulWidget {
 
 class _FloorMapScreenState extends State<FloorMapScreen> {
   final PositionService positionService = PositionService();
-
-  final HeadingService headingService = HeadingService();
-
   Timer? positionTimer;
-
-  StreamSubscription<double>? headingSubscription;
-
   Offset userPosition = const Offset(0.15, 0.82);
-
-  double heading = 0;
-
-  BeaconLocation? selectedDestination;
-
-  static const _destinationBeaconIds = {
-    'BEACON_LAB',
-    'BEACON_STAIRS',
-    'BEACON_WASHROOM',
-  };
-
-  List<BeaconLocation> get destinations => beaconLocations
-      .where((beacon) => _destinationBeaconIds.contains(beacon.id))
-      .toList(growable: false);
 
   @override
   void initState() {
     super.initState();
-
+    widget.session.addListener(_handleSessionChanged);
     startTracking();
   }
 
+  @override
+  void didUpdateWidget(covariant FloorMapScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.session != widget.session) {
+      oldWidget.session.removeListener(_handleSessionChanged);
+      widget.session.addListener(_handleSessionChanged);
+    }
+  }
+
+  void _handleSessionChanged() {
+    if (mounted) setState(() {});
+  }
+
   void startTracking() {
-    // Start phone compass
-    headingService.start();
-
-    headingSubscription = headingService.headingStream.listen((newHeading) {
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        heading = newHeading;
-      });
-    });
-
-    // Get position immediately
     updatePosition();
-
-    // Keep asking backend for new position
     positionTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       updatePosition();
     });
@@ -88,234 +73,238 @@ class _FloorMapScreenState extends State<FloorMapScreen> {
     );
   }
 
-  void selectDestination(BeaconLocation destination) {
-    setState(() {
-      selectedDestination = destination;
-    });
-  }
-
-  void cancelNavigation() {
-    setState(() {
-      selectedDestination = null;
-    });
-  }
-
   @override
   void dispose() {
     positionTimer?.cancel();
-    headingSubscription?.cancel();
-
-    headingService.dispose();
-
+    widget.session.removeListener(_handleSessionChanged);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Column(
-        children: [
-          Expanded(
-            child: CustomPaint(
-              painter: FloorMapPainter(
-                userPosition: userPosition,
-                heading: heading,
-              ),
-              child: const SizedBox.expand(),
+      backgroundColor: const Color(0xFFF4F8FF),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 700),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
+                  child: _NavigationInstructionCard(
+                    instruction: widget.session.instruction,
+                    destination: widget.session.destination,
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(22),
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          painter: FloorMapPainter(
+                            userPosition: userPosition,
+                            routePoints: widget.session.routePoints,
+                            destinationPosition:
+                                widget.session.destinationPosition,
+                          ),
+                          child: const SizedBox.expand(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
+                  child: _NavigationControls(
+                    state: widget.session.assistantState,
+                    muted: widget.session.isMuted,
+                    onMicrophonePressed: widget.onMicrophonePressed == null
+                        ? null
+                        : () => widget.onMicrophonePressed!(widget.session),
+                    onMuteChanged: (muted) {
+                      widget.session.setMuted(muted);
+                      widget.onMuteChanged?.call(muted);
+                    },
+                  ),
+                ),
+              ],
             ),
           ),
-          SafeArea(
-            top: false,
-            child: _NavigationPanel(
-              destinations: destinations,
-              selectedDestination: selectedDestination,
-              userPosition: userPosition,
-              heading: heading,
-              onDestinationSelected: selectDestination,
-              onCancel: cancelNavigation,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _NavigationPanel extends StatelessWidget {
-  const _NavigationPanel({
-    required this.destinations,
-    required this.selectedDestination,
-    required this.userPosition,
-    required this.heading,
-    required this.onDestinationSelected,
-    required this.onCancel,
+class _NavigationInstructionCard extends StatelessWidget {
+  const _NavigationInstructionCard({
+    required this.instruction,
+    required this.destination,
   });
 
-  final List<BeaconLocation> destinations;
-  final BeaconLocation? selectedDestination;
-  final Offset userPosition;
-  final double heading;
-  final ValueChanged<BeaconLocation> onDestinationSelected;
-  final VoidCallback onCancel;
+  final NavigationInstruction? instruction;
+  final String? destination;
 
-  static const _navy = Color(0xFF263545);
-  static const _blue = Color(0xFF2563EB);
+  @override
+  Widget build(BuildContext context) {
+    final title = instruction?.text ?? 'Directions will appear here';
+    final landmark =
+        instruction?.landmark ??
+        (destination == null ? 'Waiting for route details' : 'To $destination');
+    final distance = instruction?.distance ?? '—';
+    final remainingTime = instruction?.remainingTime;
+
+    return Semantics(
+      container: true,
+      label: [
+        title,
+        landmark,
+        if (instruction?.distance != null) 'Distance $distance',
+        if (remainingTime != null) 'Estimated time $remainingTime',
+      ].join('. '),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF1769D2), Color(0xFF124A9D)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x2512366B),
+              blurRadius: 16,
+              offset: Offset(0, 7),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.navigation_rounded,
+              size: 46,
+              color: Color(0xFFFFD54A),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      height: 1.15,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    landmark,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Colors.white.withValues(alpha: 0.88),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 11),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.straighten_rounded,
+                        color: Colors.white,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        distance,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (remainingTime != null) ...[
+                        const SizedBox(width: 18),
+                        const Icon(
+                          Icons.schedule_rounded,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          remainingTime,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NavigationControls extends StatelessWidget {
+  const _NavigationControls({
+    required this.state,
+    required this.muted,
+    required this.onMicrophonePressed,
+    required this.onMuteChanged,
+  });
+
+  final AssistantVisualState state;
+  final bool muted;
+  final VoidCallback? onMicrophonePressed;
+  final ValueChanged<bool> onMuteChanged;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
-      decoration: const BoxDecoration(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-        boxShadow: [
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [
           BoxShadow(
-            color: Color(0x1F000000),
-            blurRadius: 16,
-            offset: Offset(0, -4),
+            color: Color(0x1412366B),
+            blurRadius: 18,
+            offset: Offset(0, 5),
           ),
         ],
       ),
-      child: selectedDestination == null
-          ? _buildDestinationPicker(context)
-          : _buildGuidance(context, selectedDestination!),
+      child: Row(
+        children: [
+          IconButton(
+            onPressed: () => onMuteChanged(!muted),
+            tooltip: muted ? 'Unmute microphone' : 'Mute microphone',
+            icon: Icon(
+              muted ? Icons.mic_off_rounded : Icons.mic_rounded,
+              color: const Color(0xFF12366B),
+            ),
+            iconSize: 28,
+          ),
+          const Spacer(),
+          AssistantMicrophoneButton(
+            state: state,
+            muted: muted,
+            size: 72,
+            onPressed: onMicrophonePressed,
+          ),
+          const Spacer(),
+          const SizedBox(width: 48),
+        ],
+      ),
     );
-  }
-
-  Widget _buildDestinationPicker(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          'Where do you want to go?',
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-            color: _navy,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final destination in destinations) ...[
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ActionChip(
-                    avatar: const Icon(
-                      Icons.place_outlined,
-                      size: 18,
-                      color: _blue,
-                    ),
-                    label: Text(_destinationName(destination)),
-                    onPressed: () => onDestinationSelected(destination),
-                    backgroundColor: const Color(0xFFF2F5FA),
-                    side: BorderSide.none,
-                    labelStyle: const TextStyle(
-                      color: _navy,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildGuidance(BuildContext context, BeaconLocation destination) {
-    final deltaX = destination.x - userPosition.dx;
-    final deltaY = destination.y - userPosition.dy;
-    final distance = math.sqrt(deltaX * deltaX + deltaY * deltaY);
-    final bearing = math.atan2(deltaX, -deltaY) * 180 / math.pi;
-    final relativeBearing = (bearing - heading + 540) % 360 - 180;
-    final arrived = distance < 0.04;
-    final turn = relativeBearing.abs() < 25
-        ? 'Continue straight'
-        : relativeBearing > 0
-        ? 'Turn right'
-        : 'Turn left';
-    final instruction = arrived
-        ? 'You have arrived'
-        : '$turn to ${_destinationName(destination)}';
-
-    return Row(
-      children: [
-        Container(
-          width: 52,
-          height: 52,
-          decoration: BoxDecoration(
-            color: const Color(0xFFEAF1FF),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: arrived
-              ? const Icon(Icons.flag_rounded, color: _blue, size: 30)
-              : Transform.rotate(
-                  angle: relativeBearing * math.pi / 180,
-                  child: const Icon(
-                    Icons.navigation_rounded,
-                    color: _blue,
-                    size: 30,
-                  ),
-                ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                instruction,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: _navy,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                arrived
-                    ? _destinationName(destination)
-                    : 'About ${(distance * 100).round()} map units · direct',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: _navy.withValues(alpha: 0.7),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        IconButton(
-          tooltip: 'Cancel navigation',
-          onPressed: onCancel,
-          icon: const Icon(Icons.close_rounded),
-          style: IconButton.styleFrom(
-            foregroundColor: _navy,
-            backgroundColor: const Color(0xFFF1F3F5),
-          ),
-        ),
-      ],
-    );
-  }
-
-  static String _destinationName(BeaconLocation destination) {
-    switch (destination.id) {
-      case 'BEACON_LAB':
-        return 'Computer Lab';
-      case 'BEACON_STAIRS':
-        return 'Stairs';
-      case 'BEACON_WASHROOM':
-        return 'Washroom';
-      default:
-        return destination.name;
-    }
   }
 }
