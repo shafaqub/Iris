@@ -1,32 +1,33 @@
+
 {
   "BEACON_OUTSIDE": {
     "location": "Outside",
-    "x": 0.15,
-    "y": 0.82
+    "x": 0.05,
+    "y": 0.95
   },
   "BEACON_LAB": {
-    "location": "Computer Lab 01",
-    "x": 0.27,
-    "y": 0.20
+    "location": "Computer Lab",
+    "x": 0.128,
+    "y": 0.22
   },
   "BEACON_STAIRS": {
     "location": "Stairs",
-    "x": 0.73,
-    "y": 0.20
+    "x": 0.784,
+    "y": 0.775
   },
   "BEACON_WASHROOM": {
     "location": "Washroom",
-    "x": 0.73,
-    "y": 0.79
+    "x": 0.241,
+    "y": 0.775
   },
   "BEACON_CENTER_LEFT": {
-    "location": "Open Floor Left",
-    "x": 0.38,
-    "y": 0.50
+    "location": "Main Corridor Left",
+    "x": 0.25,
+    "y": 0.495
   },
   "BEACON_CENTER_RIGHT": {
-    "location": "Open Floor Right",
-    "x": 0.62,
-    "y": 0.50
+    "location": "Main Corridor Right",
+    "x": 0.75,
+    "y": 0.495
   }
 }

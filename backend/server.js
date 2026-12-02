@@ -52,45 +52,115 @@ const userPositions = new Map();
   x = left -> right
   y = top -> bottom
 */
+
+const MAP_SIZE = {
+  width: 1600,
+  height: 1000,
+};
+
+// All boundaries use normalized coordinates (0 to 1).
+// They correspond to the Flutter floor map's 1600 x 1000 layout.
+
 const ROOM_ZONES = {
-  computer_lab_01: {
-    name: "Computer Lab 01",
+  LAB: {
+    name: "Computer Lab",
     type: "room",
-    left: 0.08,
-    top: 0.06,
-    right: 0.46,
-    bottom: 0.34,
+    left: 80 / 1600,
+    top: 100 / 1000,
+    right: 330 / 1600,
+    bottom: 405 / 1000,
   },
-
-  stairs: {
-    name: "Stairs",
-    type: "stairs",
-    left: 0.54,
-    top: 0.06,
-    right: 0.92,
-    bottom: 0.34,
+  LC304: {
+    name: "LC 304",
+    type: "classroom",
+    left: 380 / 1600,
+    top: 100 / 1000,
+    right: 585 / 1600,
+    bottom: 405 / 1000,
   },
-
-  washroom: {
+  LC305: {
+    name: "LC 305",
+    type: "classroom",
+    left: 620 / 1600,
+    top: 100 / 1000,
+    right: 825 / 1600,
+    bottom: 405 / 1000,
+  },
+  LC306: {
+    name: "LC 306",
+    type: "classroom",
+    left: 860 / 1600,
+    top: 100 / 1000,
+    right: 1065 / 1600,
+    bottom: 405 / 1000,
+  },
+  LC307: {
+    name: "LC 307",
+    type: "classroom",
+    left: 1100 / 1600,
+    top: 100 / 1000,
+    right: 1305 / 1600,
+    bottom: 405 / 1000,
+  },
+  LC308: {
+    name: "LC 308",
+    type: "classroom",
+    left: 1340 / 1600,
+    top: 100 / 1000,
+    right: 1545 / 1600,
+    bottom: 405 / 1000,
+  },
+  WASHROOM: {
     name: "Washroom",
     type: "room",
-    left: 0.54,
-    top: 0.65,
-    right: 0.92,
-    bottom: 0.93,
+    left: 250 / 1600,
+    top: 585 / 1000,
+    right: 520 / 1600,
+    bottom: 775 / 1000,
+  },
+  LIFT: {
+    name: "Lift",
+    type: "facility",
+    left: 680 / 1600,
+    top: 585 / 1000,
+    right: 920 / 1600,
+    bottom: 775 / 1000,
+  },
+  STAIRS: {
+    name: "Stairs",
+    type: "stairs",
+    left: 1120 / 1600,
+    top: 585 / 1000,
+    right: 1390 / 1600,
+    bottom: 775 / 1000,
   },
 };
 
-const BEACON_ZONE = {
-  BEACON_LAB: "computer_lab_01",
-  BEACON_STAIRS: "stairs",
-  BEACON_WASHROOM: "washroom",
 
-  BEACON_CENTER_LEFT: "open_floor",
-  BEACON_CENTER_RIGHT: "open_floor",
 
-  BEACON_OUTSIDE: "outside",
-};
+const DOORS = [
+  { id: "D01", roomId: "LAB", x: 205, y: 405 },
+  { id: "D02", roomId: "LC304", x: 482, y: 405 },
+  { id: "D03", roomId: "LC305", x: 722, y: 405 },
+  { id: "D04", roomId: "LC306", x: 962, y: 405 },
+  { id: "D05", roomId: "LC307", x: 1202, y: 405 },
+  { id: "D06", roomId: "LC308", x: 1442, y: 405 },
+  { id: "D07", roomId: "WASHROOM", x: 385, y: 585 },
+  { id: "D08", roomId: "LIFT", x: 800, y: 585 },
+].map((door) => ({
+  ...door,
+  x: door.x / MAP_SIZE.width,
+  y: door.y / MAP_SIZE.height,
+}));
+
+
+// Active navigation destination for each device.
+const userDestinations = new Map();
+const positionModes = new Map();
+
+// Distance threshold for detecting a door.
+// This is approximately 29 map pixels.
+const DOOR_THRESHOLD = 0.018;
 
 app.get("/", (req, res) => {
   res.json({
@@ -111,6 +181,15 @@ app.post("/api/ble/detection", (req, res) => {
     return res.status(400).json({
       error:
         "device_id and beacons array are required",
+    });
+  }
+
+    // Do not let BLE overwrite keyboard-controlled movement.
+  if (positionModes.get(device_id) === "keyboard") {
+    return res.json({
+      success: true,
+      ignored: true,
+      message: "Keyboard simulation is controlling this position",
     });
   }
 
@@ -200,261 +279,27 @@ app.post("/api/ble/detection", (req, res) => {
 
   const previousPosition =
     userPositions.get(device_id);
-
-  if (previousPosition) {
-    const smoothing = 1;
+    
+  if (
+    previousPosition &&
+    previousPosition.source !== "keyboard"
+  ) {
+    const smoothing = 0.35;
 
     x =
-      previousPosition.x *
-        (1 - smoothing) +
+      previousPosition.x * (1 - smoothing) +
       x * smoothing;
 
     y =
-      previousPosition.y *
-        (1 - smoothing) +
+      previousPosition.y * (1 - smoothing) +
       y * smoothing;
   }
 
   x = clamp(x, 0.02, 0.98);
   y = clamp(y, 0.02, 0.98);
 
-  /*
-    -----------------------------------------
-    STEP 3
-    Work out BLE zone evidence
-    AFTER smoothing
-    -----------------------------------------
-  */
 
-  const zoneScores =
-    calculateZoneScores(
-      validBeacons
-    );
-
-  const strongestZone =
-    BEACON_ZONE[
-      strongestBeacon.id
-    ];
-
-  const bestZone =
-    getBestRoomZone(
-      zoneScores
-    );
-
-  const bestZoneScore =
-    bestZone == null
-      ? 0
-      : zoneScores[bestZone] /
-        totalWeight;
-
-  /*
-    -----------------------------------------
-    STEP 4
-    Check exact map zone
-    -----------------------------------------
-  */
-
-  let zone =
-    getZoneFromPoint(
-      x,
-      y
-    );
-
-  let mapMatched = false;
-
-  /*
-    CASE 1:
-    Point is already inside a room.
-  */
-
-  if (
-    zone !== "open_floor" &&
-    zone !== "outside"
-  ) {
-    /*
-      If BLE strongly agrees with another
-      room, correct to that room.
-    */
-
-    if (
-      bestZone &&
-      bestZone !== zone &&
-      strongestZone === bestZone &&
-      bestZoneScore >= 0.60 &&
-      strongestBeacon.rssi >= -65
-    ) {
-      const corrected =
-        clampPointToZone(
-          x,
-          y,
-          ROOM_ZONES[bestZone],
-          0.01
-        );
-
-      x = corrected.x;
-      y = corrected.y;
-
-      zone = bestZone;
-      mapMatched = true;
-    }
-  }
-
-  /*
-    CASE 2:
-    Point is on open floor but strong BLE
-    evidence says the user is near a room.
-  */
-
-  if (
-    zone === "open_floor" &&
-    bestZone &&
-    strongestZone === bestZone &&
-    bestZoneScore >= 0.45 &&
-    strongestBeacon.rssi >= -72
-  ) {
-    const distance =
-      distanceToRect(
-        x,
-        y,
-        ROOM_ZONES[bestZone]
-      );
-
-    /*
-      Only snap when reasonably close
-      to the room boundary.
-    */
-
-    if (distance <= 0.16) {
-      const corrected =
-        clampPointToZone(
-          x,
-          y,
-          ROOM_ZONES[bestZone],
-          0.01
-        );
-
-      x = corrected.x;
-      y = corrected.y;
-
-      zone = bestZone;
-      mapMatched = true;
-    }
-  }
-
-  /*
-    CASE 3:
-    Very strong room beacon.
-
-    This is useful when a user is clearly
-    inside the room and the RSSI estimate
-    is slightly outside the wall.
-  */
-
-  if (
-    bestZone &&
-    strongestZone === bestZone &&
-    strongestBeacon.rssi >= -60
-  ) {
-    const distance =
-      distanceToRect(
-        x,
-        y,
-        ROOM_ZONES[bestZone]
-      );
-
-    if (distance <= 0.10) {
-      const corrected =
-        clampPointToZone(
-          x,
-          y,
-          ROOM_ZONES[bestZone],
-          0.01
-        );
-
-      x = corrected.x;
-      y = corrected.y;
-
-      zone = bestZone;
-      mapMatched = true;
-    }
-  }
-
-  /*
-    -----------------------------------------
-    STEP 5
-    Outside handling
-    -----------------------------------------
-  */
-
-  if (
-    strongestZone === "outside" &&
-    strongestBeacon.rssi >= -58
-  ) {
-    const outsideBeacon =
-      beacons["BEACON_OUTSIDE"];
-
-    const outsideDistance =
-      Math.sqrt(
-        Math.pow(
-          x - outsideBeacon.x,
-          2
-        ) +
-        Math.pow(
-          y - outsideBeacon.y,
-          2
-        )
-      );
-
-    if (
-      outsideDistance <= 0.12
-    ) {
-      zone = "outside";
-    }
-  }
-
-  /*
-    -----------------------------------------
-    STEP 6
-    FINAL SAFETY CHECK
-    -----------------------------------------
-
-    Very important:
-    If the zone says "Stairs",
-    the final coordinates MUST be
-    inside the exact Stairs rectangle.
-
-    Same for Lab and Washroom.
-  */
-
-  if (
-    zone !== "open_floor" &&
-    zone !== "outside" &&
-    ROOM_ZONES[zone]
-  ) {
-    const finalZone =
-      ROOM_ZONES[zone];
-
-    if (
-      !isPointInsideZone(
-        x,
-        y,
-        finalZone
-      )
-    ) {
-      const corrected =
-        clampPointToZone(
-          x,
-          y,
-          finalZone,
-          0.01
-        );
-
-      x = corrected.x;
-      y = corrected.y;
-
-      mapMatched = true;
-    }
-  }
+  
 
   /*
     -----------------------------------------
@@ -463,26 +308,14 @@ app.post("/api/ble/detection", (req, res) => {
     -----------------------------------------
   */
 
-  let location = "Open Floor";
-  let zoneType = "open_floor";
 
-  if (zone === "outside") {
-    location = "Outside";
-    zoneType = "outside";
-  } else if (
-    ROOM_ZONES[zone]
-  ) {
-    location =
-      ROOM_ZONES[zone].name;
+const space = getSpaceFromPoint(x, y);
 
-    zoneType =
-      ROOM_ZONES[zone].type;
-  } else {
-    location =
-      beacons[
-        strongestBeacon.id
-      ].location;
-  }
+const location = space.name;
+const zoneType = space.type;
+
+const mapMatched = false;
+
 
   /*
     -----------------------------------------
@@ -491,45 +324,43 @@ app.post("/api/ble/detection", (req, res) => {
     -----------------------------------------
   */
 
-  const confidence =
-    calculateConfidence(
-      strongestBeacon.rssi,
-      validBeacons.length,
-      bestZoneScore
-    );
+  const confidence = calculateConfidence(
+    strongestBeacon.rssi,
+    validBeacons.length
+  );
 
   const currentPosition = {
     location,
     zone: zoneType,
+    source: "ble",
 
-    x: Number(
-      x.toFixed(4)
-    ),
+    x: Number(x.toFixed(4)),
+    y: Number(y.toFixed(4)),
 
-    y: Number(
-      y.toFixed(4)
-    ),
-
-    beaconId:
-      strongestBeacon.id,
-
-    rssi:
-      strongestBeacon.rssi,
+    beaconId: strongestBeacon.id,
+    rssi: strongestBeacon.rssi,
 
     confidence,
-
     mapMatched,
 
-    rawPosition: {
-      x: Number(
-        rawX.toFixed(4)
-      ),
+    // Timestamp of the latest valid BLE detection
+    lastSeenAt: Date.now(),
 
-      y: Number(
-        rawY.toFixed(4)
-      ),
+    // A valid detection means the signal is currently active
+    signalStatus: "active",
+
+    rawPosition: {
+      x: Number(rawX.toFixed(4)),
+      y: Number(rawY.toFixed(4)),
     },
   };
+
+  const navigation = evaluateNavigation(
+    device_id,
+    currentPosition
+  );
+
+  Object.assign(currentPosition, navigation);
 
   userPositions.set(
     device_id,
@@ -580,28 +411,27 @@ app.post("/api/ble/detection", (req, res) => {
 app.get(
   "/api/position/:deviceId",
   (req, res) => {
-    const deviceId =
-      req.params.deviceId;
+    const deviceId = req.params.deviceId;
 
-    const position =
-      userPositions.get(
-        deviceId
-      );
+    const position = userPositions.get(deviceId);
 
+    // No position has ever been received
     if (!position) {
       return res.json({
         success: true,
         device_id: deviceId,
         position: {
-          location: "Outside",
-          zone: "outside",
+          location: "Unknown",
+          zone: "unknown",
           x: 0.15,
           y: 0.82,
           beaconId: null,
           rssi: null,
           confidence: 0,
           mapMatched: false,
-
+          signalStatus: "lost",
+          lastSeenAt: null,
+          signalAgeMs: null,
           rawPosition: {
             x: 0.15,
             y: 0.82,
@@ -610,10 +440,20 @@ app.get(
       });
     }
 
+    // Calculate how long ago the last valid signal arrived
+    const signalAgeMs = Date.now() - position.lastSeenAt;
+
+    const signalStatus =
+      signalAgeMs <= 10000 ? "active" : "lost";
+
     res.json({
       success: true,
       device_id: deviceId,
-      position,
+      position: {
+        ...position,
+        signalStatus,
+        signalAgeMs,
+      },
     });
   }
 );
@@ -634,204 +474,35 @@ function calculateWeight(rssi) {
   );
 }
 
-function calculateZoneScores(
-  detectedBeacons
-) {
-  const scores = {};
 
-  for (
-    const beacon of detectedBeacons
-  ) {
-    const zone =
-      BEACON_ZONE[
-        beacon.id
-      ];
 
-    if (
-      !zone ||
-      zone === "open_floor" ||
-      zone === "outside"
-    ) {
-      continue;
-    }
-
-    const weight =
-      calculateWeight(
-        beacon.rssi
-      );
-
-    if (!scores[zone]) {
-      scores[zone] = 0;
-    }
-
-    scores[zone] += weight;
-  }
-
-  return scores;
-}
-
-function getBestRoomZone(
-  zoneScores
-) {
-  let bestZone = null;
-  let bestScore = 0;
-
-  for (
-    const zone in zoneScores
-  ) {
-    if (
-      zoneScores[zone] >
-      bestScore
-    ) {
-      bestScore =
-        zoneScores[zone];
-
-      bestZone = zone;
-    }
-  }
-
-  return bestZone;
-}
-
-function getZoneFromPoint(
-  x,
-  y
-) {
-  for (
-    const zoneName in ROOM_ZONES
-  ) {
-    const zone =
-      ROOM_ZONES[zoneName];
-
-    if (
-      x >= zone.left &&
-      x <= zone.right &&
-      y >= zone.top &&
-      y <= zone.bottom
-    ) {
-      return zoneName;
-    }
-  }
-
-  return "open_floor";
-}
-
-function isPointInsideZone(
-  x,
-  y,
-  zone
-) {
-  return (
-    x >= zone.left &&
-    x <= zone.right &&
-    y >= zone.top &&
-    y <= zone.bottom
-  );
-}
-
-function clampPointToZone(
-  x,
-  y,
-  zone,
-  padding
-) {
-  const left =
-    zone.left + padding;
-
-  const right =
-    zone.right - padding;
-
-  const top =
-    zone.top + padding;
-
-  const bottom =
-    zone.bottom - padding;
-
-  return {
-    x: clamp(
-      x,
-      left,
-      right
-    ),
-
-    y: clamp(
-      y,
-      top,
-      bottom
-    ),
-  };
-}
-
-function distanceToRect(
-  x,
-  y,
-  rect
-) {
-  const dx =
-    Math.max(
-      rect.left - x,
-      0,
-      x - rect.right
-    );
-
-  const dy =
-    Math.max(
-      rect.top - y,
-      0,
-      y - rect.bottom
-    );
-
-  return Math.sqrt(
-    dx * dx +
-    dy * dy
-  );
-}
 
 function calculateConfidence(
   strongestRssi,
-  beaconCount,
-  zoneScore
+  beaconCount
 ) {
   let signalConfidence = 0.4;
 
-  if (
-    strongestRssi >= -45
-  ) {
+  if (strongestRssi >= -45) {
     signalConfidence = 1.0;
-  } else if (
-    strongestRssi >= -55
-  ) {
+  } else if (strongestRssi >= -55) {
     signalConfidence = 0.9;
-  } else if (
-    strongestRssi >= -65
-  ) {
+  } else if (strongestRssi >= -65) {
     signalConfidence = 0.75;
-  } else if (
-    strongestRssi >= -75
-  ) {
+  } else if (strongestRssi >= -75) {
     signalConfidence = 0.6;
   }
 
-  const beaconConfidence =
-    Math.min(
-      beaconCount / 4,
-      1
-    );
-
-  const zoneConfidence =
-    Math.min(
-      zoneScore,
-      1
-    );
+  const beaconConfidence = Math.min(
+    beaconCount / 4,
+    1
+  );
 
   const finalConfidence =
-    signalConfidence * 0.5 +
-    beaconConfidence * 0.3 +
-    zoneConfidence * 0.2;
+    signalConfidence * 0.7 +
+    beaconConfidence * 0.3;
 
-  return Number(
-    finalConfidence.toFixed(2)
-  );
+  return Number(finalConfidence.toFixed(2));
 }
 
 function clamp(
@@ -847,6 +518,288 @@ function clamp(
     max
   );
 }
+
+
+function getSpaceFromPoint(x, y) {
+  for (const [id, zone] of Object.entries(ROOM_ZONES)) {
+    if (
+      x >= zone.left &&
+      x <= zone.right &&
+      y >= zone.top &&
+      y <= zone.bottom
+    ) {
+      return {
+        id,
+        name: zone.name,
+        type: zone.type,
+      };
+    }
+  }
+
+  // Main corridor.
+  if (
+    x >= 65 / 1600 &&
+    x <= 1535 / 1600 &&
+    y >= 405 / 1000 &&
+    y <= 585 / 1000
+  ) {
+    return {
+      id: "MAIN_CORRIDOR",
+      name: "Main Corridor",
+      type: "corridor",
+    };
+  }
+
+  if (y > 905 / 1000) {
+    return {
+      id: "OUTSIDE",
+      name: "Outside",
+      type: "outside",
+    };
+  }
+
+  return {
+    id: "OPEN_FLOOR",
+    name: "Open Floor",
+    type: "open_floor",
+  };
+}
+
+function getNearestDoor(x, y) {
+  let nearest = null;
+  let minimumDistance = Infinity;
+
+  for (const door of DOORS) {
+    const distance = Math.hypot(
+      x - door.x,
+      y - door.y
+    );
+
+    if (distance < minimumDistance) {
+      minimumDistance = distance;
+      nearest = door;
+    }
+  }
+
+  if (minimumDistance > DOOR_THRESHOLD) {
+    return null;
+  }
+
+  return {
+    ...nearest,
+    distance: Number(minimumDistance.toFixed(4)),
+  };
+}
+
+
+
+function evaluateNavigation(deviceId, position) {
+  const space = getSpaceFromPoint(position.x, position.y);
+  const door = getNearestDoor(position.x, position.y);
+  const destination = userDestinations.get(deviceId);
+
+  let destinationReached = false;
+  let navigationMessage = "Navigation in progress";
+
+  if (door) {
+    destinationReached =
+      destination?.doorId === door.id;
+
+    navigationMessage = destinationReached
+      ? `Destination reached: ${destination.name}`
+      : `Door detected: ${door.id}. Destination not reached`;
+  } else if (
+    destination?.spaceId === "STAIRS" &&
+    space.id === "STAIRS"
+  ) {
+    destinationReached = true;
+    navigationMessage = "Destination reached: Stairs";
+  } else if (
+    destination &&
+    !destination.doorId &&
+    destination.spaceId === space.id
+  ) {
+    destinationReached = true;
+    navigationMessage = `Destination reached: ${destination.name}`;
+  } else if (space.id === "STAIRS") {
+    navigationMessage = "Stairs area detected";
+  } else if (space.id !== "OPEN_FLOOR") {
+    navigationMessage = `${space.name} detected`;
+  }
+
+  return {
+    space,
+    detectedDoor: door
+      ? {
+          id: door.id,
+          roomId: door.roomId,
+          distance: door.distance,
+        }
+      : null,
+    destination: destination || null,
+    destinationReached,
+    navigationMessage,
+  };
+}
+
+
+// Get all map geometry and door coordinates.
+app.get("/api/map", (req, res) => {
+  res.json({
+    success: true,
+    mapSize: MAP_SIZE,
+    rooms: ROOM_ZONES,
+    doors: DOORS,
+    corridor: {
+      id: "MAIN_CORRIDOR",
+      left: 65 / 1600,
+      top: 405 / 1000,
+      right: 1535 / 1600,
+      bottom: 585 / 1000,
+    },
+  });
+});
+
+// Select a destination by room ID.
+// Example: { "destinationId": "LC304" }
+app.post("/api/navigation/:deviceId/destination", (req, res) => {
+  const { deviceId } = req.params;
+  
+  const { destinationId } = req.body;
+
+  const destination = ROOM_ZONES[destinationId];
+
+  if (!destination) {
+    return res.status(400).json({
+      success: false,
+      error: "Unknown destination",
+    });
+  }
+
+  const destinationDoor = DOORS.find(
+    (door) => door.roomId === destinationId
+  );
+
+  const target = {
+    spaceId: destinationId,
+    name: destination.name,
+    doorId: destinationDoor?.id || null,
+  };
+
+  userDestinations.set(deviceId, target);
+
+  res.json({
+    success: true,
+    message: `Navigation started to ${destination.name}`,
+    destination: target,
+  });
+});
+
+// Cancel navigation.
+app.delete("/api/navigation/:deviceId/destination", (req, res) => {
+  userDestinations.delete(req.params.deviceId);
+
+  res.json({
+    success: true,
+    message: "Navigation cancelled",
+  });
+});
+
+// Keyboard/manual position update.
+// Coordinates must be normalized between 0 and 1.
+app.post("/api/position/:deviceId/manual", (req, res) => {
+  const { deviceId } = req.params;
+  const { x, y } = req.body;
+
+  if (
+    typeof x !== "number" ||
+    typeof y !== "number" ||
+    x < 0 || x > 1 ||
+    y < 0 || y > 1
+  ) {
+    return res.status(400).json({
+      success: false,
+      error: "Valid normalized x and y coordinates are required",
+    });
+  }
+
+  positionModes.set(deviceId, "keyboard");
+
+  const previous = userPositions.get(deviceId);
+
+  const position = {
+    ...(previous || {}),
+    x: Number(x.toFixed(4)),
+    y: Number(y.toFixed(4)),
+    location: getSpaceFromPoint(x, y).name,
+    zone: getSpaceFromPoint(x, y).type,
+    beaconId: "KEYBOARD_SIMULATION",
+    confidence: 1,
+    mapMatched: false,
+    lastSeenAt: Date.now(),
+    signalStatus: "active",
+    signalAgeMs: 0,
+    source: "keyboard",
+  };
+
+  const navigation = evaluateNavigation(deviceId, position);
+
+  Object.assign(position, navigation);
+
+  userPositions.set(deviceId, position);
+
+  res.json({
+    success: true,
+    device_id: deviceId,
+    position,
+  });
+});
+
+// Current navigation and door status.
+app.get("/api/navigation/:deviceId", (req, res) => {
+  const position = userPositions.get(req.params.deviceId);
+
+  if (!position) {
+    return res.json({
+      success: true,
+      position: null,
+      message: "No position available",
+    });
+  }
+
+  res.json({
+    success: true,
+    position,
+    navigation: {
+      destination: position.destination || null,
+      detectedDoor: position.detectedDoor || null,
+      destinationReached: position.destinationReached || false,
+      message: position.navigationMessage || "Waiting for position",
+      space: position.space || null,
+    },
+  });
+});
+
+// Switch between keyboard simulation and BLE tracking.
+app.post("/api/position/:deviceId/mode", (req, res) => {
+  const { deviceId } = req.params;
+  const { mode } = req.body;
+
+  if (!["keyboard", "ble"].includes(mode)) {
+    return res.status(400).json({
+      success: false,
+      error: "Mode must be keyboard or ble",
+    });
+  }
+
+  positionModes.set(deviceId, mode);
+
+  res.json({
+    success: true,
+    deviceId,
+    mode,
+  });
+});
 
 app.listen(
   PORT,
