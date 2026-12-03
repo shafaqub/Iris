@@ -1,3 +1,4 @@
+
 class BeaconLocation {
   final String id;
   final String name;
@@ -12,41 +13,43 @@ class BeaconLocation {
   });
 }
 
+// Coordinates are normalized (0.0–1.0).
+// They match backend/data/beacons.json.
 const beaconLocations = [
   BeaconLocation(
     id: 'BEACON_OUTSIDE',
     name: 'OUTSIDE',
-    x: 0.15,
-    y: 0.82,
+    x: 0.05,
+    y: 0.95,
   ),
   BeaconLocation(
     id: 'BEACON_LAB',
     name: 'LAB',
-    x: 0.27,
-    y: 0.20,
+    x: 0.128,
+    y: 0.22,
   ),
   BeaconLocation(
     id: 'BEACON_STAIRS',
     name: 'STAIRS',
-    x: 0.73,
-    y: 0.20,
+    x: 0.784,
+    y: 0.775,
   ),
   BeaconLocation(
     id: 'BEACON_WASHROOM',
     name: 'WASHROOM',
-    x: 0.73,
-    y: 0.79,
+    x: 0.241,
+    y: 0.775,
   ),
   BeaconLocation(
     id: 'BEACON_CENTER_LEFT',
     name: 'CENTER L',
-    x: 0.38,
-    y: 0.50,
+    x: 0.25,
+    y: 0.495,
   ),
   BeaconLocation(
     id: 'BEACON_CENTER_RIGHT',
     name: 'CENTER R',
-    x: 0.62,
-    y: 0.50,
+    x: 0.75,
+    y: 0.495,
   ),
 ];

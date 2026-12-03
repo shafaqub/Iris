@@ -13,12 +13,12 @@
   "BEACON_STAIRS": {
     "location": "Stairs",
     "x": 0.784,
-    "y": 0.775
+    "y": 0.74
   },
   "BEACON_WASHROOM": {
     "location": "Washroom",
     "x": 0.241,
-    "y": 0.775
+    "y": 0.74
   },
   "BEACON_CENTER_LEFT": {
     "location": "Main Corridor Left",

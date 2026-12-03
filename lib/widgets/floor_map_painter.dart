@@ -1,533 +1,7 @@
-// import 'dart:math' as math;
-
-// import 'package:flutter/material.dart';
-
-// import '../data/floor_plan.dart';
-
-// class FloorMapPainter extends CustomPainter {
-//   final Offset userPosition;
-
-//   FloorMapPainter({required this.userPosition});
-
-//   static const _wallColor = Color(0xFF16365C);
-//   static const _corridorColor = Color(0xFFFAF9F5);
-//   static const _roomNames = [
-//     'Washroom',
-//     'Stairs',
-//     'Lift',
-//     'LC 304',
-//     'LC 305',
-//     'LC 306',
-//     'LC 307',
-//     'LC 308',
-//   ];
-//   static const _roomColors = [
-//     Color(0xFFE7F1FB),
-//     Color(0xFFEDF4E5),
-//     Color(0xFFF0EAFE),
-//     Color(0xFFFFF3D8),
-//     Color(0xFFFFF3D8),
-//     Color(0xFFFFF3D8),
-//     Color(0xFFFFF3D8),
-//     Color(0xFFFFF3D8),
-//   ];
-
-//   @override
-//   void paint(Canvas canvas, Size size) {
-//     canvas.drawColor(const Color(0xFFF4F0E6), BlendMode.src);
-
-//     final unit = (size.width / 667).clamp(0.55, 1.35).toDouble();
-//     final mapWidth = math.max(0.0, size.width - 36 * unit);
-//     final mapHeight = math
-//         .min(math.max(0.0, size.height - 16 * unit), mapWidth * 1.18)
-//         .toDouble();
-//     final mapTop = math
-//         .max(8 * unit, (size.height - mapHeight) / 2)
-//         .toDouble();
-//     final mapRect = Rect.fromLTWH(
-//       (size.width - mapWidth) / 2,
-//       mapTop,
-//       mapWidth,
-//       mapHeight,
-//     );
-
-//     final wallWidth = 5 * unit;
-//     final wallLine = Paint()
-//       ..color = _wallColor
-//       ..style = PaintingStyle.stroke
-//       ..strokeWidth = wallWidth
-//       ..strokeCap = StrokeCap.square;
-//     final doorLine = Paint()
-//       ..color = _wallColor
-//       ..style = PaintingStyle.stroke
-//       ..strokeWidth = 1.8 * unit
-//       ..strokeCap = StrokeCap.round;
-
-//     canvas.drawRRect(
-//       RRect.fromRectAndRadius(mapRect, Radius.circular(4 * unit)),
-//       Paint()..color = _wallColor,
-//     );
-
-//     final plan = mapRect.deflate(wallWidth);
-//     final leftWallX = plan.left + plan.width * 0.42;
-//     final rightWallX = plan.left + plan.width * 0.62;
-//     final rowHeight = plan.height / _roomNames.length;
-//     final balconyTop = plan.top + rowHeight;
-//     final balconyBottom = plan.top + rowHeight * 3;
-//     final hallTop = plan.top + rowHeight * 6;
-//     final hallDoorCenter = plan.top + rowHeight * 6.5;
-//     final balconyDoorCenter = (balconyTop + balconyBottom) / 2;
-//     final leftDoorHeight = rowHeight * 0.48;
-//     final rightDoorHeight = rowHeight * 0.48;
-
-//     canvas.drawRect(plan, Paint()..color = _corridorColor);
-
-//     for (var index = 0; index < _roomNames.length; index++) {
-//       final top = plan.top + rowHeight * index;
-//       final bottom = top + rowHeight;
-//       canvas.drawRect(
-//         Rect.fromLTRB(plan.left, top, leftWallX, bottom),
-//         Paint()..color = _roomColors[index],
-//       );
-//     }
-
-//     final corridorWalkway = Rect.fromLTRB(
-//       leftWallX,
-//       plan.top,
-//       rightWallX,
-//       plan.bottom,
-//     );
-//     canvas.drawRect(corridorWalkway, Paint()..color = _corridorColor);
-//     _drawGrid(canvas, corridorWalkway, unit);
-
-//     canvas.drawRect(
-//       Rect.fromLTRB(rightWallX, plan.top, plan.right, plan.bottom),
-//       Paint()..color = const Color(0xFFF1F4F7),
-//     );
-//     canvas.drawRect(
-//       Rect.fromLTRB(rightWallX, balconyTop, plan.right, balconyBottom),
-//       Paint()..color = const Color(0xFFE7F2FC),
-//     );
-//     canvas.drawRect(
-//       Rect.fromLTRB(rightWallX, hallTop, plan.right, plan.bottom),
-//       Paint()..color = const Color(0xFFF0EAFE),
-//     );
-
-//     final leftDoorCenters = List<double>.generate(
-//       _roomNames.length,
-//       (index) => plan.top + rowHeight * (index + 0.5),
-//     );
-//     _drawVerticalWallWithDoors(
-//       canvas,
-//       leftWallX,
-//       plan.top,
-//       plan.bottom,
-//       leftDoorCenters,
-//       leftDoorHeight,
-//       wallLine,
-//     );
-//     _drawVerticalWallWithDoors(
-//       canvas,
-//       rightWallX,
-//       plan.top,
-//       plan.bottom,
-//       [balconyDoorCenter, hallDoorCenter],
-//       rightDoorHeight,
-//       wallLine,
-//     );
-
-//     canvas.drawLine(
-//       Offset(plan.left, plan.top),
-//       Offset(plan.left, plan.bottom),
-//       wallLine,
-//     );
-//     canvas.drawLine(
-//       Offset(plan.right, plan.top),
-//       Offset(plan.right, plan.bottom),
-//       wallLine,
-//     );
-//     canvas.drawLine(
-//       Offset(plan.left, plan.top),
-//       Offset(plan.right, plan.top),
-//       wallLine,
-//     );
-//     canvas.drawLine(
-//       Offset(plan.left, plan.bottom),
-//       Offset(plan.right, plan.bottom),
-//       wallLine,
-//     );
-
-//     for (var index = 1; index < _roomNames.length; index++) {
-//       final y = plan.top + rowHeight * index;
-//       canvas.drawLine(Offset(plan.left, y), Offset(leftWallX, y), wallLine);
-//     }
-
-//     canvas.drawLine(
-//       Offset(rightWallX, balconyTop),
-//       Offset(plan.right, balconyTop),
-//       wallLine,
-//     );
-//     canvas.drawLine(
-//       Offset(rightWallX, balconyBottom),
-//       Offset(plan.right, balconyBottom),
-//       wallLine,
-//     );
-//     canvas.drawLine(
-//       Offset(rightWallX, hallTop),
-//       Offset(plan.right, hallTop),
-//       wallLine,
-//     );
-
-//     for (final centerY in leftDoorCenters) {
-//       _drawVerticalDoor(
-//         canvas,
-//         leftWallX,
-//         centerY,
-//         leftDoorHeight,
-//         -1,
-//         doorLine,
-//       );
-//     }
-//     _drawVerticalDoor(
-//       canvas,
-//       rightWallX,
-//       balconyDoorCenter,
-//       rightDoorHeight,
-//       1,
-//       doorLine,
-//     );
-//     _drawVerticalDoor(
-//       canvas,
-//       rightWallX,
-//       hallDoorCenter,
-//       rightDoorHeight,
-//       1,
-//       doorLine,
-//     );
-
-//     for (var index = 0; index < _roomNames.length; index++) {
-//       final center = Offset(
-//         plan.left + (leftWallX - plan.left) * (index == 6 ? 0.62 : 0.5),
-//         plan.top + rowHeight * (index + 0.5),
-//       );
-//       _drawRoomLabel(
-//         canvas,
-//         _roomNames[index],
-//         center,
-//         unit,
-//         width: (leftWallX - plan.left) * 0.86,
-//       );
-//     }
-
-//     _drawRoomLabel(
-//       canvas,
-//       'Balcony',
-//       Offset(
-//         (rightWallX + plan.right) / 2,
-//         (balconyTop + balconyBottom) / 2,
-//       ),
-//       unit,
-//       width: (plan.right - rightWallX) * 0.88,
-//     );
-//     _drawRoomLabel(
-//       canvas,
-//       'LC Hall',
-//       Offset((rightWallX + plan.right) / 2, (hallTop + plan.bottom) / 2),
-//       unit,
-//       width: (plan.right - rightWallX) * 0.88,
-//     );
-//     _drawCorridorLabel(
-//       canvas,
-//       Offset((leftWallX + rightWallX) / 2, (plan.top + plan.bottom) / 2),
-//       unit,
-//     );
-
-//     final beaconArea = Rect.fromLTRB(
-//       mapRect.left + 12 * unit,
-//       mapRect.top + 12 * unit,
-//       mapRect.right - 12 * unit,
-//       mapRect.bottom - 12 * unit,
-//     );
-
-//     for (final beacon in beaconLocations) {
-//       final beaconPosition = switch (beacon.id) {
-//         // Keep the existing beacon anchors relative to the original map area.
-//         'BEACON_LAB' => Offset(
-//           beaconArea.left + beaconArea.width * 0.3116,
-//           beaconArea.top + beaconArea.height * 0.056,
-//         ),
-//         'BEACON_STAIRS' => Offset(
-//           beaconArea.left + beaconArea.width * 0.8592,
-//           beaconArea.top + beaconArea.height * 0.056,
-//         ),
-//         'BEACON_WASHROOM' => Offset(
-//           beaconArea.left + beaconArea.width * 0.6912,
-//           beaconArea.top + beaconArea.height * 0.8096,
-//         ),
-//         _ => Offset(
-//           mapRect.left + beacon.x * mapRect.width,
-//           mapRect.top + beacon.y * mapRect.height,
-//         ),
-//       };
-//       _drawBeacon(canvas, beaconPosition, beacon.name, unit);
-//     }
-
-//     final userCenter = Offset(
-//       mapRect.left + userPosition.dx * mapRect.width,
-//       mapRect.top + userPosition.dy * mapRect.height,
-//     );
-//     _drawUserPosition(canvas, userCenter, unit);
-//   }
-
-//   void _drawGrid(Canvas canvas, Rect rect, double unit) {
-//     final gridPaint = Paint()
-//       ..color = const Color(0xFFECE9E1)
-//       ..style = PaintingStyle.stroke
-//       ..strokeWidth = 0.7 * unit;
-//     final spacing = 74 * unit;
-
-//     for (double x = rect.left + spacing; x < rect.right; x += spacing) {
-//       canvas.drawLine(Offset(x, rect.top), Offset(x, rect.bottom), gridPaint);
-//     }
-//     for (double y = rect.top + spacing; y < rect.bottom; y += spacing) {
-//       canvas.drawLine(Offset(rect.left, y), Offset(rect.right, y), gridPaint);
-//     }
-//   }
-
-//   void _drawVerticalWallWithDoors(
-//     Canvas canvas,
-//     double x,
-//     double top,
-//     double bottom,
-//     List<double> doorCenters,
-//     double doorHeight,
-//     Paint wall,
-//   ) {
-//     var segmentTop = top;
-//     for (final center in doorCenters) {
-//       final openingTop = center - doorHeight / 2;
-//       final openingBottom = center + doorHeight / 2;
-//       if (openingTop > segmentTop) {
-//         canvas.drawLine(Offset(x, segmentTop), Offset(x, openingTop), wall);
-//       }
-//       segmentTop = openingBottom;
-//     }
-//     if (segmentTop < bottom) {
-//       canvas.drawLine(Offset(x, segmentTop), Offset(x, bottom), wall);
-//     }
-//   }
-
-//   void _drawVerticalDoor(
-//     Canvas canvas,
-//     double x,
-//     double centerY,
-//     double openingHeight,
-//     int swingDirection,
-//     Paint doorLine,
-//   ) {
-//     final hinge = Offset(x, centerY - openingHeight / 2);
-//     final leafLength = openingHeight;
-//     final leafEnd = Offset(x + swingDirection * leafLength, hinge.dy);
-//     canvas.drawLine(hinge, leafEnd, doorLine);
-
-//     final startAngle = swingDirection < 0 ? math.pi : 0.0;
-//     final sweepAngle = swingDirection < 0 ? -math.pi / 2 : math.pi / 2;
-//     canvas.drawArc(
-//       Rect.fromCircle(center: hinge, radius: leafLength),
-//       startAngle,
-//       sweepAngle,
-//       false,
-//       doorLine,
-//     );
-//   }
-
-//   void _drawRoomLabel(
-//     Canvas canvas,
-//     String text,
-//     Offset center,
-//     double unit, {
-//     required double width,
-//   }) {
-//     final maxWidth = math.max(1.0, width - 16 * unit);
-//     final painter = TextPainter(
-//       text: TextSpan(
-//         text: text,
-//         style: TextStyle(
-//           color: const Color(0xFF102E50),
-//           fontSize: (text == 'LC Hall' || text == 'Balcony' ? 20 : 18) * unit,
-//           fontWeight: FontWeight.w700,
-//           height: 1.05,
-//         ),
-//       ),
-//       textDirection: TextDirection.ltr,
-//       textAlign: TextAlign.center,
-//       maxLines: 1,
-//       ellipsis: '…',
-//     )..layout(maxWidth: maxWidth);
-
-//     final labelWidth = math.min(width, painter.width + 16 * unit);
-//     final rect = Rect.fromCenter(
-//       center: center,
-//       width: labelWidth,
-//       height: painter.height + 8 * unit,
-//     );
-//     canvas.drawRRect(
-//       RRect.fromRectAndRadius(rect, Radius.circular(7 * unit)),
-//       Paint()..color = const Color(0xF9FFFFFF),
-//     );
-//     canvas.drawRRect(
-//       RRect.fromRectAndRadius(rect, Radius.circular(7 * unit)),
-//       Paint()
-//         ..color = const Color(0xFFB7C3D0)
-//         ..style = PaintingStyle.stroke
-//         ..strokeWidth = 0.9 * unit,
-//     );
-//     painter.paint(
-//       canvas,
-//       Offset(
-//         rect.center.dx - painter.width / 2,
-//         rect.center.dy - painter.height / 2,
-//       ),
-//     );
-//   }
-
-//   void _drawCorridorLabel(Canvas canvas, Offset center, double unit) {
-//     canvas.save();
-//     canvas.translate(center.dx, center.dy);
-//     canvas.rotate(-math.pi / 2);
-//     _drawRoomLabel(canvas, 'Corridor', Offset.zero, unit, width: 112 * unit);
-//     canvas.restore();
-//   }
-
-//   void _drawWifiDevice(Canvas canvas, Offset center, double unit) {
-//     final blue = Paint()..color = const Color(0xFF1677F2);
-//     final blueLine = Paint()
-//       ..color = const Color(0xFF1677F2)
-//       ..style = PaintingStyle.stroke
-//       ..strokeWidth = 2.4 * unit;
-
-//     canvas.drawArc(
-//       Rect.fromCenter(center: center, width: 38 * unit, height: 38 * unit),
-//       3.55,
-//       2.18,
-//       false,
-//       blueLine,
-//     );
-//     canvas.drawArc(
-//       Rect.fromCenter(
-//         center: Offset(center.dx, center.dy),
-//         width: 24 * unit,
-//         height: 24 * unit,
-//       ),
-//       3.55,
-//       2.18,
-//       false,
-//       blueLine,
-//     );
-
-//     canvas.drawRRect(
-//       RRect.fromRectAndRadius(
-//         Rect.fromCenter(
-//           center: Offset(center.dx, center.dy + 25 * unit),
-//           width: 24 * unit,
-//           height: 42 * unit,
-//         ),
-//         Radius.circular(8 * unit),
-//       ),
-//       blue,
-//     );
-//     canvas.drawCircle(
-//       Offset(center.dx, center.dy + 18 * unit),
-//       3.2 * unit,
-//       Paint()..color = Colors.white,
-//     );
-//   }
-
-//   void _drawBeacon(Canvas canvas, Offset position, String label, double unit) {
-//     final beaconNumber = switch (label) {
-//       'OUTSIDE' => 'B6',
-//       'LAB' => 'B5',
-//       'STAIRS' => 'B1',
-//       'WASHROOM' => 'B4',
-//       'CENTER L' => 'B2',
-//       'CENTER R' => 'B3',
-//       _ => label,
-//     };
-
-//     _drawWifiDevice(
-//       canvas,
-//       Offset(position.dx, position.dy - 6 * unit),
-//       unit * 0.58,
-//     );
-
-//     final badgeRect = Rect.fromCenter(
-//       center: Offset(position.dx, position.dy + 30 * unit),
-//       width: 38 * unit,
-//       height: 28 * unit,
-//     );
-//     canvas.drawRRect(
-//       RRect.fromRectAndRadius(badgeRect, Radius.circular(9 * unit)),
-//       Paint()
-//         ..color = Colors.white
-//         ..style = PaintingStyle.fill,
-//     );
-//     canvas.drawRRect(
-//       RRect.fromRectAndRadius(badgeRect, Radius.circular(9 * unit)),
-//       Paint()
-//         ..color = const Color(0xFFBBC4CC)
-//         ..style = PaintingStyle.stroke
-//         ..strokeWidth = 1 * unit,
-//     );
-//     _drawCenteredText(
-//       canvas,
-//       beaconNumber,
-//       badgeRect.center,
-//       16 * unit,
-//       FontWeight.w800,
-//       const Color(0xFF263545),
-//     );
-//   }
-
-//   void _drawUserPosition(Canvas canvas, Offset position, double unit) {
-//     canvas.drawCircle(
-//       position,
-//       16 * unit,
-//       Paint()..color = const Color(0x281677F2),
-//     );
-//   }
-
-//   void _drawCenteredText(
-//     Canvas canvas,
-//     String text,
-//     Offset center,
-//     double fontSize,
-//     FontWeight weight,
-//     Color color,
-//   ) {
-//     final painter = TextPainter(
-//       text: TextSpan(
-//         text: text,
-//         style: TextStyle(color: color, fontSize: fontSize, fontWeight: weight),
-//       ),
-//       textDirection: TextDirection.ltr,
-//     );
-//     painter.layout();
-//     painter.paint(
-//       canvas,
-//       Offset(center.dx - painter.width / 2, center.dy - painter.height / 2),
-//     );
-//   }
-
-//   @override
-//   bool shouldRepaint(covariant FloorMapPainter oldDelegate) {
-//     return oldDelegate.userPosition != userPosition;
-//   }
-// }
 
 import 'dart:math' as math;
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 enum DoorSide { top, bottom, left, right }
 
@@ -558,722 +32,379 @@ class FloorRoom {
 }
 
 class FloorMapPainter extends CustomPainter {
-  final Offset userPosition;
+  final Offset? userPosition;
+  final double heading;
+  final bool followUser;
+  final double zoom;
+
+  // Route coordinates must use the 1600 x 1000 floor coordinate system.
   final List<Offset> routePoints;
   final Offset? destinationPosition;
 
   FloorMapPainter({
-    required this.userPosition,
+    this.userPosition,
+    this.heading = 0,
+    this.followUser = false,
+    this.zoom = 1,
     this.routePoints = const [],
     this.destinationPosition,
   });
 
-  // Architectural colour palette.
-  static const _backgroundColor = Color(0xFFF1F0EC);
-  static const _wallColor = Color(0xFF303943);
-  static const _wallHighlight = Color(0xFF69737C);
-  static const _corridorColor = Color(0xFFEAE8E2);
-  static const _roomColor = Color(0xFFE5E3DD);
-  static const _balconyColor = Color(0xFFE3E8E8);
-  static const _hallColor = Color(0xFFE5E2E9);
-  static const _floorLineColor = Color(0xFFD8D5CE);
+  static const Size floorSize = Size(1600, 1000);
 
-  static const _roomNames = [
-    'Washroom',
-    'Stairs',
-    'Lift',
-    'LC 304',
-    'LC 305',
-    'LC 306',
-    'LC 307',
-    'LC 308',
+  static const List<FloorRoom> rooms = [
+    FloorRoom('LAB', 'COMPUTER LAB', Rect.fromLTWH(80, 100, 250, 305)),
+    FloorRoom('LC304', 'LC 304', Rect.fromLTWH(380, 100, 205, 305)),
+    FloorRoom('LC305', 'LC 305', Rect.fromLTWH(620, 100, 205, 305)),
+    FloorRoom('LC306', 'LC 306', Rect.fromLTWH(860, 100, 205, 305)),
+    FloorRoom('LC307', 'LC 307', Rect.fromLTWH(1100, 100, 205, 305)),
+    FloorRoom('LC308', 'LC 308', Rect.fromLTWH(1340, 100, 205, 305)),
+    FloorRoom('WASHROOM', 'WASHROOM', Rect.fromLTWH(250, 585, 270, 190)),
+    FloorRoom('LIFT', 'LIFT', Rect.fromLTWH(680, 585, 240, 190)),
+    FloorRoom('STAIRS', 'STAIRS', Rect.fromLTWH(1120, 585, 270, 190)),
   ];
+
+  static const Rect corridor = Rect.fromLTWH(65, 405, 1470, 180);
+
+  static const List<FloorDoor> doorConnections = [
+    FloorDoor(
+      id: 'D01',
+      position: Offset(205, 405),
+      roomId: 'LAB',
+      corridorId: 'MAIN_CORRIDOR',
+      width: 55,
+      side: DoorSide.bottom,
+    ),
+    FloorDoor(
+      id: 'D02',
+      position: Offset(482, 405),
+      roomId: 'LC304',
+      corridorId: 'MAIN_CORRIDOR',
+      width: 55,
+      side: DoorSide.bottom,
+    ),
+    FloorDoor(
+      id: 'D03',
+      position: Offset(722, 405),
+      roomId: 'LC305',
+      corridorId: 'MAIN_CORRIDOR',
+      width: 55,
+      side: DoorSide.bottom,
+    ),
+    FloorDoor(
+      id: 'D04',
+      position: Offset(962, 405),
+      roomId: 'LC306',
+      corridorId: 'MAIN_CORRIDOR',
+      width: 55,
+      side: DoorSide.bottom,
+    ),
+    FloorDoor(
+      id: 'D05',
+      position: Offset(1202, 405),
+      roomId: 'LC307',
+      corridorId: 'MAIN_CORRIDOR',
+      width: 55,
+      side: DoorSide.bottom,
+    ),
+    FloorDoor(
+      id: 'D06',
+      position: Offset(1442, 405),
+      roomId: 'LC308',
+      corridorId: 'MAIN_CORRIDOR',
+      width: 55,
+      side: DoorSide.bottom,
+    ),
+    FloorDoor(
+      id: 'D07',
+      position: Offset(385, 585),
+      roomId: 'WASHROOM',
+      corridorId: 'MAIN_CORRIDOR',
+      width: 55,
+      side: DoorSide.top,
+    ),
+    FloorDoor(
+      id: 'D08',
+      position: Offset(800, 585),
+      roomId: 'LIFT',
+      corridorId: 'MAIN_CORRIDOR',
+      width: 55,
+      side: DoorSide.top,
+    ),
+  ];
+
+  static const Color backgroundColor = Color(0xFFF4F0E6);
+  static const Color wallColor = Color(0xFF263545);
+  static const Color roomColor = Color(0xFFFAF8F2);
+  static const Color doorColor = Color(0xFFB65F68);
+  static const Color routeColor = Color(0xFF1677FF);
+  static const Color destinationColor = Color(0xFF16A34A);
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawColor(_backgroundColor, BlendMode.src);
+    canvas.drawColor(backgroundColor, BlendMode.src);
 
-    if (size.width <= 0 || size.height <= 0) return;
+    final scaleX = size.width / floorSize.width;
+    final scaleY = size.height / floorSize.height;
+    final scale = math.min(scaleX, scaleY);
 
-    // Preserve the existing phone-friendly map dimensions.
-    final unit = (size.width / 420).clamp(0.72, 1.25).toDouble();
-    final mapWidth = math.max(0.0, size.width - 30 * unit);
-    final availableHeight = math.max(0.0, size.height - 24 * unit);
-    final mapHeight = math.min(availableHeight, mapWidth * 1.18).toDouble();
-
-    if (mapWidth <= 0 || mapHeight <= 0) return;
-
-    final mapRect = Rect.fromLTWH(
-      (size.width - mapWidth) / 2,
-      (size.height - mapHeight) / 2,
-      mapWidth,
-      mapHeight,
-    );
-
-    final wallWidth = 5.0 * unit;
-
-    final plan = mapRect.deflate(wallWidth / 2);
-
-    // Preserve the original floor-plan geometry.
-    final leftWallX = plan.left + plan.width * 0.40;
-    final corridorRightX = plan.left + plan.width * 0.62;
-    final rowHeight = plan.height / _roomNames.length;
-
-    final balconyTop = plan.top;
-    final balconyBottom = plan.top + rowHeight * 3;
-    final hallTop = plan.top + rowHeight * 6;
-
-    final balconyDoorCenter = plan.top + rowHeight * 2;
-    final hallDoorCenter = plan.top + rowHeight * 6.5;
-
-    final leftDoorCenters = List<double>.generate(
-      _roomNames.length,
-      (index) => plan.top + rowHeight * (index + 0.5),
-    );
-
-    final leftDoorHeight = rowHeight * 0.43;
-    final rightDoorHeight = rowHeight * 0.43;
-
-    // ---------------------------------------------------------
-    // FLOORING
-    // ---------------------------------------------------------
-
-    canvas.drawRect(plan, Paint()..color = _corridorColor);
-
-    // Left-side rooms in their original order.
-    for (var index = 0; index < _roomNames.length; index++) {
-      final top = plan.top + rowHeight * index;
-      final bottom = top + rowHeight;
-
-      final roomRect = Rect.fromLTRB(plan.left, top, leftWallX, bottom);
-
-      canvas.drawRect(roomRect, Paint()..color = _roomColor);
-
-      _drawFloorTiles(canvas, roomRect, unit, spacing: 38);
-    }
-
-    // One continuous corridor.
-    final corridorRect = Rect.fromLTRB(
-      leftWallX,
-      plan.top,
-      corridorRightX,
-      plan.bottom,
-    );
-
-    canvas.drawRect(corridorRect, Paint()..color = _corridorColor);
-
-    _drawFloorTiles(canvas, corridorRect, unit, spacing: 42);
-
-    // Balcony: upper-right wing.
-    final balconyRect = Rect.fromLTRB(
-      corridorRightX,
-      balconyTop,
-      plan.right,
-      balconyBottom,
-    );
-
-    canvas.drawRect(balconyRect, Paint()..color = _balconyColor);
-
-    _drawFloorTiles(canvas, balconyRect, unit, spacing: 42);
-
-    // LC Hall: lower-right wing.
-    final hallRect = Rect.fromLTRB(
-      corridorRightX,
-      hallTop,
-      plan.right,
-      plan.bottom,
-    );
-
-    canvas.drawRect(hallRect, Paint()..color = _hallColor);
-
-    _drawFloorTiles(canvas, hallRect, unit, spacing: 42);
-
-    // The middle-right section remains empty.
-    // No room, door, label, or additional partition is added
-    // opposite LC 304, LC 305, and LC 306.
-
-    // ---------------------------------------------------------
-    // WALLS
-    // ---------------------------------------------------------
-
-    // Left corridor wall with eight room entrances.
-    _drawVerticalWallWithDoors(
-      canvas,
-      leftWallX,
-      plan.top,
-      plan.bottom,
-      leftDoorCenters,
-      leftDoorHeight,
-      wallWidth,
-      unit,
-    );
-
-    // Right corridor wall: only balcony and LC Hall entrances.
-    _drawVerticalWallWithDoors(
-      canvas,
-      corridorRightX,
-      plan.top,
-      plan.bottom,
-      [balconyDoorCenter, hallDoorCenter],
-      rightDoorHeight,
-      wallWidth,
-      unit,
-    );
-
-    // Main block outer boundary.
-    _drawWallLine(
-      canvas,
-      Offset(plan.left, plan.top),
-      Offset(corridorRightX, plan.top),
-      wallWidth,
-      unit,
-    );
-
-    _drawWallLine(
-      canvas,
-      Offset(plan.left, plan.bottom),
-      Offset(corridorRightX, plan.bottom),
-      wallWidth,
-      unit,
-    );
-  }
-
-    _drawWallLine(
-      canvas,
-      Offset(plan.left, plan.top),
-      Offset(plan.left, plan.bottom),
-      wallWidth,
-      unit,
-    );
-
-    // Balcony outer boundary.
-    _drawWallLine(
-      canvas,
-      Offset(corridorRightX, balconyTop),
-      Offset(plan.right, balconyTop),
-      wallWidth,
-      unit,
-    );
-
-    _drawWallLine(
-      canvas,
-      Offset(plan.right, balconyTop),
-      Offset(plan.right, balconyBottom),
-      wallWidth,
-      unit,
-    );
-
-    _drawWallLine(
-      canvas,
-      Offset(corridorRightX, balconyBottom),
-      Offset(plan.right, balconyBottom),
-      wallWidth,
-      unit,
-    );
-
-    // LC Hall outer boundary.
-    _drawWallLine(
-      canvas,
-      Offset(corridorRightX, hallTop),
-      Offset(plan.right, hallTop),
-      wallWidth,
-      unit,
-    );
-
-    _drawWallLine(
-      canvas,
-      Offset(plan.right, hallTop),
-      Offset(plan.right, plan.bottom),
-      wallWidth,
-      unit,
-    );
-
-    _drawWallLine(
-      canvas,
-      Offset(corridorRightX, plan.bottom),
-      Offset(plan.right, plan.bottom),
-      wallWidth,
-      unit,
-    );
-
-    // Separating walls between the eight left-side rooms.
-    for (var index = 1; index < _roomNames.length; index++) {
-      final y = plan.top + rowHeight * index;
-
-      _drawWallLine(
-        canvas,
-        Offset(plan.left, y),
-        Offset(leftWallX, y),
-        wallWidth,
-        unit,
-      );
-    }
-
-    // ---------------------------------------------------------
-    // DOORS
-    // ---------------------------------------------------------
-
-    for (final centerY in leftDoorCenters) {
-      _drawVerticalDoor(canvas, leftWallX, centerY, leftDoorHeight, -1, unit);
-    }
-
-    _drawVerticalDoor(
-      canvas,
-      corridorRightX,
-      balconyDoorCenter,
-      rightDoorHeight,
-      1,
-      unit,
-    );
-
-    _drawVerticalDoor(
-      canvas,
-      corridorRightX,
-      hallDoorCenter,
-      rightDoorHeight,
-      1,
-      unit,
-    );
-
-    // ---------------------------------------------------------
-    // ROOM LABELS
-    // ---------------------------------------------------------
-
-    for (var index = 0; index < _roomNames.length; index++) {
-      final center = Offset(
-        plan.left + (leftWallX - plan.left) * 0.50,
-        plan.top + rowHeight * (index + 0.5),
-      );
-
-      _drawRoomLabel(
-        canvas,
-        _roomNames[index],
-        center,
-        unit,
-        width: (leftWallX - plan.left) * 0.90,
-      );
-    }
-
-    _drawRoomLabel(
-      canvas,
-      'Balcony',
-      Offset(
-        (corridorRightX + plan.right) / 2,
-        (balconyTop + balconyBottom) / 2,
-      ),
-      unit,
-      width: (plan.right - corridorRightX) * 0.90,
-    );
-
-    _drawRoomLabel(
-      canvas,
-      'LC Hall',
-      Offset((corridorRightX + plan.right) / 2, (hallTop + plan.bottom) / 2),
-      unit,
-      width: (plan.right - corridorRightX) * 0.90,
-    );
-
-    _drawCorridorLabel(
-      canvas,
-      Offset((leftWallX + corridorRightX) / 2, (plan.top + plan.bottom) / 2),
-      unit,
-    );
-
-    // ---------------------------------------------------------
-    // BLE BEACONS
-    // Original coordinates and mapping preserved.
-    // ---------------------------------------------------------
-
-    final beaconArea = Rect.fromLTRB(
-      mapRect.left + 12 * unit,
-      mapRect.top + 12 * unit,
-      mapRect.right - 12 * unit,
-      mapRect.bottom - 12 * unit,
-    );
-
-    for (final beacon in beaconLocations) {
-      final beaconPosition = switch (beacon.id) {
-        'BEACON_LAB' => Offset(
-          beaconArea.left + beaconArea.width * 0.3116,
-          beaconArea.top + beaconArea.height * 0.056,
-        ),
-        'BEACON_STAIRS' => Offset(
-          beaconArea.left + beaconArea.width * 0.8592,
-          beaconArea.top + beaconArea.height * 0.056,
-        ),
-        'BEACON_WASHROOM' => Offset(
-          beaconArea.left + beaconArea.width * 0.6912,
-          beaconArea.top + beaconArea.height * 0.8096,
-        ),
-        _ => Offset(
-          mapRect.left + beacon.x * mapRect.width,
-          mapRect.top + beacon.y * mapRect.height,
-        ),
-      };
-
-      _drawBeacon(canvas, beaconPosition, beacon.name, unit);
-    }
-
-    if (routePoints.length > 1) {
-      final route = Path();
-      for (var index = 0; index < routePoints.length; index++) {
-        final point = Offset(
-          mapRect.left + routePoints[index].dx * mapRect.width,
-          mapRect.top + routePoints[index].dy * mapRect.height,
-        );
-        if (index == 0) {
-          route.moveTo(point.dx, point.dy);
-        } else {
-          route.lineTo(point.dx, point.dy);
-        }
-      }
-
-      canvas.drawPath(
-        route,
-        Paint()
-          ..color = const Color(0xFF1769D2)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 5 * unit
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round,
-      );
-    }
-
-    if (destinationPosition != null) {
-      final destinationCenter = Offset(
-        mapRect.left + destinationPosition!.dx * mapRect.width,
-        mapRect.top + destinationPosition!.dy * mapRect.height,
-      );
-      canvas.drawCircle(
-        destinationCenter,
-        13 * unit,
-        Paint()..color = const Color(0xFFFFC928),
-      );
-      canvas.drawCircle(
-        destinationCenter,
-        13 * unit,
-        Paint()
-          ..color = Colors.white
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3 * unit,
-      );
-      canvas.drawCircle(
-        destinationCenter,
-        4 * unit,
-        Paint()..color = const Color(0xFF12366B),
-      );
-    }
-
-    // ---------------------------------------------------------
-    // USER POSITION
-    // Original calculation and functionality preserved.
-    // ---------------------------------------------------------
-
-    final userCenter = Offset(
-      mapRect.left + userPosition.dx * mapRect.width,
-      mapRect.top + userPosition.dy * mapRect.height,
-    );
-
-    _drawUserPosition(canvas, userCenter, unit);
-  }
-
-  // -----------------------------------------------------------
-  // FLOOR TILE DETAIL
-  // -----------------------------------------------------------
-
-  void _drawFloorTiles(
-    Canvas canvas,
-    Rect rect,
-    double unit, {
-    required double spacing,
-  }) {
     canvas.save();
-    canvas.clipRect(rect);
 
-    final tilePaint = Paint()
-      ..color = _floorLineColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.65 * unit;
+    if (followUser && userPosition != null) {
+      final center = Offset(size.width / 2, size.height / 2);
 
-    final tileSize = spacing * unit;
+      canvas.translate(center.dx, center.dy);
+      canvas.scale(scale * zoom);
+      canvas.translate(-userPosition!.dx, -userPosition!.dy);
+    } else {
+      final offsetX = (size.width - floorSize.width * scale) / 2;
+      final offsetY = (size.height - floorSize.height * scale) / 2;
 
-    for (double x = rect.left + tileSize; x < rect.right; x += tileSize) {
-      canvas.drawLine(Offset(x, rect.top), Offset(x, rect.bottom), tilePaint);
+      canvas.translate(offsetX, offsetY);
+      canvas.scale(scale);
     }
 
-    for (double y = rect.top + tileSize; y < rect.bottom; y += tileSize) {
-      canvas.drawLine(Offset(rect.left, y), Offset(rect.right, y), tilePaint);
-    }
+    _drawFloor(canvas);
+    _drawRoute(canvas);
+    _drawDestination(canvas);
+    _drawUser(canvas);
 
     canvas.restore();
   }
 
-  // -----------------------------------------------------------
-  // ARCHITECTURAL WALLS
-  // -----------------------------------------------------------
+  void _drawFloor(Canvas canvas) {
+    final wallPaint = Paint()
+      ..color = wallColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 9
+      ..strokeJoin = StrokeJoin.round;
 
-  void _drawWallLine(
-    Canvas canvas,
-    Offset start,
-    Offset end,
-    double wallWidth,
-    double unit,
-  ) {
-    // Soft wall shadow.
-    final shadowPaint = Paint()
-      ..color = const Color(0x26000000)
-      ..strokeWidth = wallWidth + 2 * unit
-      ..strokeCap = StrokeCap.square;
+    final fillPaint = Paint()
+      ..color = roomColor
+      ..style = PaintingStyle.fill;
 
-    canvas.drawLine(
-      Offset(start.dx, start.dy + 1.5 * unit),
-      Offset(end.dx, end.dy + 1.5 * unit),
-      shadowPaint,
+    canvas.drawRect(
+      const Rect.fromLTWH(45, 55, 1510, 850),
+      wallPaint,
     );
 
-    // Main wall body.
-    final wallPaint = Paint()
-      ..color = _wallColor
-      ..strokeWidth = wallWidth
-      ..strokeCap = StrokeCap.square
-      ..strokeJoin = StrokeJoin.miter;
+    canvas.drawRect(corridor, fillPaint);
 
-    canvas.drawLine(start, end, wallPaint);
+    for (final room in rooms) {
+      canvas.drawRect(room.bounds, fillPaint);
+      canvas.drawRect(room.bounds, wallPaint);
+      _drawRoomLabel(canvas, room);
+    }
 
-    // Fine highlight along the wall.
-    final highlightPaint = Paint()
-      ..color = _wallHighlight
-      ..strokeWidth = 0.8 * unit
+    for (final door in doorConnections) {
+      _drawDoor(canvas, door);
+    }
+
+    _drawStairs(canvas);
+    _drawLift(canvas);
+
+    _drawText(
+      canvas,
+      'MAIN CORRIDOR',
+      const Offset(800, 500),
+      25,
+      wallColor,
+    );
+  }
+
+  void _drawRoute(Canvas canvas) {
+    if (routePoints.length < 2) return;
+
+    final path = Path()
+      ..moveTo(routePoints.first.dx, routePoints.first.dy);
+
+    for (int i = 1; i < routePoints.length; i++) {
+      path.lineTo(routePoints[i].dx, routePoints[i].dy);
+    }
+
+    // Soft outer glow.
+    final glowPaint = Paint()
+      ..color = routeColor.withValues(alpha: 0.22)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 28
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    canvas.drawPath(path, glowPaint);
+
+    // Main route line.
+    final routePaint = Paint()
+      ..color = routeColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 13
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    canvas.drawPath(path, routePaint);
+
+    // Small route waypoint dots.
+    final waypointPaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill;
+
+    for (int i = 1; i < routePoints.length - 1; i++) {
+      canvas.drawCircle(routePoints[i], 7, waypointPaint);
+    }
+  }
+
+  void _drawDestination(Canvas canvas) {
+    if (destinationPosition == null) return;
+
+    final point = destinationPosition!;
+
+    canvas.drawCircle(
+      point,
+      27,
+      Paint()..color = destinationColor.withValues(alpha: 0.18),
+    );
+
+    canvas.drawCircle(
+      point,
+      17,
+      Paint()..color = destinationColor,
+    );
+
+    canvas.drawCircle(
+      point,
+      7,
+      Paint()..color = Colors.white,
+    );
+
+    _drawText(
+      canvas,
+      'DESTINATION',
+      Offset(point.dx, point.dy - 39),
+      15,
+      destinationColor,
+    );
+  }
+
+  void _drawRoomLabel(Canvas canvas, FloorRoom room) {
+    final center = room.bounds.center;
+
+    _drawText(
+      canvas,
+      room.name,
+      Offset(center.dx, center.dy - 8),
+      22,
+      wallColor,
+    );
+  }
+
+  void _drawDoor(Canvas canvas, FloorDoor door) {
+    final p = door.position;
+
+    final gapPaint = Paint()
+      ..color = roomColor
+      ..strokeWidth = 16
       ..strokeCap = StrokeCap.square;
 
-    if ((end.dx - start.dx).abs() > (end.dy - start.dy).abs()) {
-      final y = start.dy - wallWidth * 0.27;
-
-      canvas.drawLine(Offset(start.dx, y), Offset(end.dx, y), highlightPaint);
-    } else {
-      final x = start.dx - wallWidth * 0.27;
-
-      canvas.drawLine(Offset(x, start.dy), Offset(x, end.dy), highlightPaint);
-    }
-  }
-
-  void _drawVerticalWallWithDoors(
-    Canvas canvas,
-    double x,
-    double top,
-    double bottom,
-    List<double> doorCenters,
-    double doorHeight,
-    double wallWidth,
-    double unit,
-  ) {
-    var segmentTop = top;
-
-    for (final center in doorCenters) {
-      final openingTop = center - doorHeight / 2;
-      final openingBottom = center + doorHeight / 2;
-
-      if (openingTop > segmentTop) {
-        _drawWallLine(
-          canvas,
-          Offset(x, segmentTop),
-          Offset(x, openingTop),
-          wallWidth,
-          unit,
-        );
-      }
-
-      segmentTop = openingBottom;
-    }
-
-    if (segmentTop < bottom) {
-      _drawWallLine(
-        canvas,
-        Offset(x, segmentTop),
-        Offset(x, bottom),
-        wallWidth,
-        unit,
-      );
-    }
-  }
-
-  // -----------------------------------------------------------
-  // DOOR LEAVES AND OPENING ARCS
-  // -----------------------------------------------------------
-
-  void _drawVerticalDoor(
-    Canvas canvas,
-    double x,
-    double centerY,
-    double openingHeight,
-    int swingDirection,
-    double unit,
-  ) {
-    final hinge = Offset(x, centerY - openingHeight / 2);
-
-    final leafLength = openingHeight;
-
-    final leafEnd = Offset(x + swingDirection * leafLength, hinge.dy);
-
-    final doorPaint = Paint()
-      ..color = const Color(0xFF59636C)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8 * unit
+    final leafPaint = Paint()
+      ..color = doorColor
+      ..strokeWidth = 7
       ..strokeCap = StrokeCap.round;
 
-    // Door leaf.
-    canvas.drawLine(hinge, leafEnd, doorPaint);
+    switch (door.side) {
+      case DoorSide.top:
+      case DoorSide.bottom:
+        canvas.drawLine(
+          Offset(p.dx - door.width / 2, p.dy),
+          Offset(p.dx + door.width / 2, p.dy),
+          gapPaint,
+        );
+        canvas.drawLine(
+          p,
+          Offset(p.dx + door.width / 2, p.dy),
+          leafPaint,
+        );
+      case DoorSide.left:
+      case DoorSide.right:
+        canvas.drawLine(
+          Offset(p.dx, p.dy - door.width / 2),
+          Offset(p.dx, p.dy + door.width / 2),
+          gapPaint,
+        );
+        canvas.drawLine(
+          p,
+          Offset(p.dx, p.dy + door.width / 2),
+          leafPaint,
+        );
+    }
+  }
 
-    // Door opening swing.
-    final startAngle = swingDirection < 0 ? math.pi : 0.0;
-    final sweepAngle = swingDirection < 0 ? -math.pi / 2 : math.pi / 2;
+  void _drawStairs(Canvas canvas) {
+    final paint = Paint()
+      ..color = wallColor
+      ..strokeWidth = 5;
 
-    canvas.drawArc(
-      Rect.fromCircle(center: hinge, radius: leafLength),
-      startAngle,
-      sweepAngle,
-      false,
-      doorPaint,
+    for (int i = 0; i < 7; i++) {
+      final y = 735.0 + i * 17;
+
+      canvas.drawLine(
+        Offset(1170, y),
+        Offset(1340, y),
+        paint,
+      );
+    }
+  }
+
+  void _drawLift(Canvas canvas) {
+    final paint = Paint()
+      ..color = wallColor
+      ..strokeWidth = 4
+      ..style = PaintingStyle.stroke;
+
+    canvas.drawRect(
+      const Rect.fromLTWH(745, 735, 110, 85),
+      paint,
+    );
+
+    canvas.drawLine(
+      const Offset(800, 735),
+      const Offset(800, 820),
+      paint,
     );
   }
 
-  // -----------------------------------------------------------
-  // ROOM LABELS
-  // -----------------------------------------------------------
+  void _drawUser(Canvas canvas) {
+    if (userPosition == null) return;
 
-  void _drawRoomLabel(
-    Canvas canvas,
-    String text,
-    Offset center,
-    double unit, {
-    required double width,
-  }) {
-    final maxWidth = math.max(1.0, width - 8 * unit);
+    final point = userPosition!;
 
-    final fontSize = (text == 'LC Hall' || text == 'Balcony' ? 17 : 14) * unit;
-
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          color: const Color(0xFF303A43),
-          fontSize: fontSize,
-          fontWeight: FontWeight.w700,
-          height: 1.05,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-      textAlign: TextAlign.center,
-      maxLines: 1,
-      ellipsis: '…',
-    )..layout(maxWidth: maxWidth);
-
-    // Text is drawn directly on the floor without a label box.
-    painter.paint(
-      canvas,
-      Offset(center.dx - painter.width / 2, center.dy - painter.height / 2),
+    canvas.drawCircle(
+      point,
+      34,
+      Paint()..color = const Color(0x443B82F6),
     );
-  }
 
-  void _drawCorridorLabel(Canvas canvas, Offset center, double unit) {
+    canvas.drawCircle(
+      point,
+      17,
+      Paint()..color = const Color(0xFF2563EB),
+    );
+
     canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(-math.pi / 2);
+    canvas.translate(point.dx, point.dy);
+    canvas.rotate(heading);
 
-    _drawRoomLabel(canvas, 'Corridor', Offset.zero, unit, width: 112 * unit);
+    final arrow = Path()
+      ..moveTo(0, -29)
+      ..lineTo(-12, 13)
+      ..lineTo(0, 7)
+      ..lineTo(12, 13)
+      ..close();
+
+    canvas.drawPath(
+      arrow,
+      Paint()..color = Colors.white,
+    );
 
     canvas.restore();
-  }
-
-  // -----------------------------------------------------------
-  // BLE BEACON DRAWING
-  // -----------------------------------------------------------
-
-  void _drawWifiDevice(Canvas canvas, Offset center, double unit) {
-    final blue = Paint()..color = const Color(0xFF1677F2);
-
-    final blueLine = Paint()
-      ..color = const Color(0xFF1677F2)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4 * unit;
-
-    canvas.drawArc(
-      Rect.fromCenter(center: center, width: 38 * unit, height: 38 * unit),
-      3.55,
-      2.18,
-      false,
-      blueLine,
-    );
-
-    canvas.drawArc(
-      Rect.fromCenter(center: center, width: 24 * unit, height: 24 * unit),
-      3.55,
-      2.18,
-      false,
-      blueLine,
-    );
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: Offset(center.dx, center.dy + 25 * unit),
-          width: 24 * unit,
-          height: 42 * unit,
-        ),
-        Radius.circular(8 * unit),
-      ),
-      blue,
-    );
-
-    canvas.drawCircle(
-      Offset(center.dx, center.dy + 18 * unit),
-      3.2 * unit,
-      Paint()..color = Colors.white,
-    );
-  }
-
-    final marker = Paint()
-      ..color = const Color(0xFF2563EB);
-
-    final badgeRect = Rect.fromCenter(
-      center: Offset(position.dx, position.dy + 30 * unit),
-      width: 38 * unit,
-      height: 28 * unit,
-    );
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(badgeRect, Radius.circular(9 * unit)),
-      Paint()..color = Colors.white,
-    );
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(badgeRect, Radius.circular(9 * unit)),
-      Paint()
-        ..color = const Color(0xFFBBC4CC)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1 * unit,
-    );
-
-    _drawCenteredText(
-      canvas,
-      beaconNumber,
-      badgeRect.center,
-      16 * unit,
-      FontWeight.w800,
-      const Color(0xFF263545),
-    );
-  }
-
-  // -----------------------------------------------------------
-  // USER POSITION
-  // -----------------------------------------------------------
-
-  void _drawUserPosition(Canvas canvas, Offset position, double unit) {
-    canvas.drawCircle(
-      position,
-      16 * unit,
-      Paint()..color = const Color(0x281677F2),
-    );
   }
 
   void _drawText(
@@ -1294,9 +425,7 @@ class FloorMapPainter extends CustomPainter {
         ),
       ),
       textDirection: TextDirection.ltr,
-    );
-
-    painter.layout();
+    )..layout();
 
     painter.paint(
       canvas,
@@ -1307,7 +436,10 @@ class FloorMapPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant FloorMapPainter oldDelegate) {
     return oldDelegate.userPosition != userPosition ||
-        !listEquals(oldDelegate.routePoints, routePoints) ||
-        oldDelegate.destinationPosition != destinationPosition;
+        oldDelegate.heading != heading ||
+        oldDelegate.followUser != followUser ||
+        oldDelegate.zoom != zoom ||
+        oldDelegate.destinationPosition != destinationPosition ||
+        !listEquals(oldDelegate.routePoints, routePoints);
   }
 }

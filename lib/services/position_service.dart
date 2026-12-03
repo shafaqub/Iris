@@ -1,5 +1,6 @@
 
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -27,6 +28,96 @@ class UserPosition {
   bool get hasActiveSignal => signalStatus == 'active';
 }
 
+class RouteCoordinate {
+  final double x;
+  final double y;
+
+  const RouteCoordinate({
+    required this.x,
+    required this.y,
+  });
+
+  factory RouteCoordinate.fromJson(Map<String, dynamic> json) {
+    return RouteCoordinate(
+      x: (json['x'] as num).toDouble(),
+      y: (json['y'] as num).toDouble(),
+    );
+  }
+}
+
+class NavigationStatus {
+  final bool destinationReached;
+  final String message;
+  final String? destinationName;
+  final String? destinationId;
+  final List<RouteCoordinate> route;
+  final RouteCoordinate? destinationPosition;
+  final double routeDistance;
+  final String? nextInstruction;
+
+  const NavigationStatus({
+    required this.destinationReached,
+    required this.message,
+    this.destinationName,
+    this.destinationId,
+    this.route = const [],
+    this.destinationPosition,
+    this.routeDistance = 0,
+    this.nextInstruction,
+  });
+
+  factory NavigationStatus.fromJson(Map<String, dynamic> json) {
+    final navigation = Map<String, dynamic>.from(
+      json['navigation'] ?? {},
+    );
+
+    final destination = navigation['destination'];
+
+    final destinationMap = destination is Map
+        ? Map<String, dynamic>.from(destination)
+        : <String, dynamic>{};
+
+    final rawRoute = navigation['route'];
+
+    final route = rawRoute is List
+        ? rawRoute
+            .whereType<Map>()
+            .map(
+              (point) => RouteCoordinate.fromJson(
+                Map<String, dynamic>.from(point),
+              ),
+            )
+            .toList()
+        : <RouteCoordinate>[];
+
+    final rawDestinationPosition =
+        navigation['destinationPosition'];
+
+    RouteCoordinate? destinationPosition;
+
+    if (rawDestinationPosition is Map) {
+      destinationPosition = RouteCoordinate.fromJson(
+        Map<String, dynamic>.from(rawDestinationPosition),
+      );
+    }
+
+    return NavigationStatus(
+      destinationReached:
+          navigation['destinationReached'] == true,
+      message: navigation['message']?.toString() ??
+          'Waiting for position',
+      destinationName: destinationMap['name']?.toString(),
+      destinationId: destinationMap['spaceId']?.toString(),
+      route: route,
+      destinationPosition: destinationPosition,
+      routeDistance:
+          (navigation['routeDistance'] as num?)?.toDouble() ?? 0,
+      nextInstruction:
+          navigation['nextInstruction']?.toString(),
+    );
+  }
+}
+
 class PositionService {
   static String get baseUrl {
     if (kIsWeb) {
@@ -46,13 +137,13 @@ class PositionService {
     return UserPosition(
       x: (position['x'] as num).toDouble(),
       y: (position['y'] as num).toDouble(),
-      location: position['location'] ?? 'Unknown',
-      beaconId: position['beaconId'] ?? '',
+      location: position['location']?.toString() ?? 'Unknown',
+      beaconId: position['beaconId']?.toString() ?? '',
       rssi: position['rssi'] != null
           ? (position['rssi'] as num).toInt()
           : null,
       confidence: (position['confidence'] as num?)?.toDouble() ?? 0,
-      signalStatus: position['signalStatus'] ?? 'lost',
+      signalStatus: position['signalStatus']?.toString() ?? 'lost',
       signalAgeMs: position['signalAgeMs'] != null
           ? (position['signalAgeMs'] as num).toInt()
           : null,
@@ -63,14 +154,17 @@ class PositionService {
     try {
       final response = await http
           .get(Uri.parse('$baseUrl/api/position/$deviceId'))
-          .timeout(const Duration(seconds: 2));
+          .timeout(const Duration(seconds: 3));
 
       if (response.statusCode != 200) {
         debugPrint('Position API error: ${response.statusCode}');
         return null;
       }
 
-      final data = jsonDecode(response.body);
+      final data = Map<String, dynamic>.from(
+        jsonDecode(response.body),
+      );
+
       final position = data['position'];
 
       if (position == null) return null;
@@ -84,6 +178,54 @@ class PositionService {
     }
   }
 
+  Future<void> startNavigation(String destinationId) async {
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/api/navigation/$deviceId/destination'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'destinationId': destinationId}),
+        )
+        .timeout(const Duration(seconds: 5));
+
+    if (response.statusCode != 200) {
+      throw Exception(
+        'Could not start navigation: ${response.body}',
+      );
+    }
+  }
+
+  Future<void> cancelNavigation() async {
+    final response = await http
+        .delete(
+          Uri.parse('$baseUrl/api/navigation/$deviceId/destination'),
+        )
+        .timeout(const Duration(seconds: 5));
+
+    if (response.statusCode != 200) {
+      throw Exception(
+        'Could not cancel navigation: ${response.body}',
+      );
+    }
+  }
+
+  Future<NavigationStatus> getNavigationStatus() async {
+    final response = await http
+        .get(Uri.parse('$baseUrl/api/navigation/$deviceId'))
+        .timeout(const Duration(seconds: 5));
+
+    if (response.statusCode != 200) {
+      throw Exception(
+        'Navigation status error: ${response.body}',
+      );
+    }
+
+    return NavigationStatus.fromJson(
+      Map<String, dynamic>.from(
+        jsonDecode(response.body),
+      ),
+    );
+  }
+
   Future<void> setPositionMode(String mode) async {
     final response = await http
         .post(
@@ -94,7 +236,9 @@ class PositionService {
         .timeout(const Duration(seconds: 3));
 
     if (response.statusCode != 200) {
-      throw Exception('Could not switch position mode: ${response.body}');
+      throw Exception(
+        'Could not switch position mode: ${response.body}',
+      );
     }
   }
 
@@ -114,10 +258,15 @@ class PositionService {
         .timeout(const Duration(seconds: 3));
 
     if (response.statusCode != 200) {
-      throw Exception('Manual position update failed: ${response.body}');
+      throw Exception(
+        'Manual position update failed: ${response.body}',
+      );
     }
 
-    final data = jsonDecode(response.body);
+    final data = Map<String, dynamic>.from(
+      jsonDecode(response.body),
+    );
+
     return _parsePosition(
       Map<String, dynamic>.from(data['position']),
     );

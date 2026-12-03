@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 
 import '../models/navigation_session.dart';
@@ -17,13 +18,15 @@ class VoiceAssistantScreen extends StatefulWidget {
   final ValueChanged<bool>? onMuteChanged;
 
   @override
-  State<VoiceAssistantScreen> createState() => _VoiceAssistantScreenState();
+  State<VoiceAssistantScreen> createState() =>
+      _VoiceAssistantScreenState();
 }
 
 class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
   static const _navy = Color(0xFF12366B);
   static const _blue = Color(0xFF1769D2);
   static const _yellow = Color(0xFFFFC928);
+
   bool _openedMap = false;
 
   @override
@@ -35,15 +38,23 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
   @override
   void didUpdateWidget(covariant VoiceAssistantScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+
     if (oldWidget.session != widget.session) {
       oldWidget.session.removeListener(_handleSessionChanged);
       widget.session.addListener(_handleSessionChanged);
+      _openedMap = false;
     }
   }
 
   void _handleSessionChanged() {
-    if (!widget.session.isRouteReady || _openedMap || !mounted) return;
+    if (!mounted ||
+        !widget.session.isRouteReady ||
+        _openedMap) {
+      return;
+    }
+
     _openedMap = true;
+
     Navigator.of(context).pushReplacement<void, void>(
       _fadeRoute(
         FloorMapScreen(
@@ -70,10 +81,13 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
           animation: widget.session,
           builder: (context, _) {
             final session = widget.session;
+
             final isListening =
                 session.assistantState == AssistantVisualState.listening;
+
             final isSpeaking =
                 session.assistantState == AssistantVisualState.speaking;
+
             return Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 560),
@@ -84,25 +98,32 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
                     children: [
                       Row(
                         children: [
-                          _VisionMark(color: _navy),
+                          const _VisionMark(color: _navy),
                           const SizedBox(width: 11),
                           Text(
                             'Vision',
-                            style: Theme.of(context).textTheme.titleLarge
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleLarge
                                 ?.copyWith(
                                   color: _navy,
                                   fontWeight: FontWeight.w800,
                                 ),
                           ),
                           const Spacer(),
-                          const Icon(Icons.help_outline_rounded, color: _navy),
+                          const Icon(
+                            Icons.help_outline_rounded,
+                            color: _navy,
+                          ),
                         ],
                       ),
                       const SizedBox(height: 36),
                       Text(
                         'Where would you\nlike to go?',
                         textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.headlineMedium
+                        style: Theme.of(context)
+                            .textTheme
+                            .headlineMedium
                             ?.copyWith(
                               color: _navy,
                               fontWeight: FontWeight.w800,
@@ -131,13 +152,15 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
                               session.isMuted
                                   ? 'Microphone muted'
                                   : isListening
-                                  ? 'Listening…'
-                                  : isSpeaking
-                                  ? 'Vision is speaking'
-                                  : widget.onMicrophonePressed == null
-                                  ? 'Voice assistant not connected yet'
-                                  : 'Tap the microphone to speak',
-                              style: Theme.of(context).textTheme.titleMedium
+                                      ? 'Listening…'
+                                      : isSpeaking
+                                          ? 'Vision is speaking'
+                                          : widget.onMicrophonePressed == null
+                                              ? 'Voice assistant not connected yet'
+                                              : 'Tap the microphone to speak',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
                                   ?.copyWith(
                                     color: _navy,
                                     fontWeight: FontWeight.w700,
@@ -148,7 +171,9 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
                               'Voice assistant connection will be provided '
                               'by your AI integration.',
                               textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodySmall
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
                                   ?.copyWith(
                                     color: _navy.withValues(alpha: 0.65),
                                     height: 1.4,
@@ -197,7 +222,9 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
                           const SizedBox(width: 7),
                           Text(
                             'Your assistant is ready when you are',
-                            style: Theme.of(context).textTheme.bodySmall
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
                                 ?.copyWith(
                                   color: _navy.withValues(alpha: 0.68),
                                 ),
@@ -218,12 +245,13 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
                         isListening
                             ? 'Listening for your request'
                             : isSpeaking
-                            ? 'Assistant response'
-                            : 'Navigation starts when your route is ready',
+                                ? 'Assistant response'
+                                : 'Navigation starts when your route is ready',
                         textAlign: TextAlign.center,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.labelMedium?.copyWith(color: _blue),
+                        style: Theme.of(context)
+                            .textTheme
+                            .labelMedium
+                            ?.copyWith(color: _blue),
                       ),
                     ],
                   ),
@@ -274,6 +302,7 @@ class _AssistantMessageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const navy = Color(0xFF12366B);
+
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -293,15 +322,18 @@ class _AssistantMessageCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.auto_awesome_rounded, color: Color(0xFF1769D2)),
+              const Icon(
+                Icons.auto_awesome_rounded,
+                color: Color(0xFF1769D2),
+              ),
               const SizedBox(width: 9),
               Text(
                 'VISION ASSISTANT',
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: navy,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.7,
-                ),
+                      color: navy,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.7,
+                    ),
               ),
             ],
           ),
@@ -309,10 +341,10 @@ class _AssistantMessageCard extends StatelessWidget {
           Text(
             message,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: navy,
-              fontWeight: FontWeight.w600,
-              height: 1.4,
-            ),
+                  color: navy,
+                  fontWeight: FontWeight.w600,
+                  height: 1.4,
+                ),
           ),
           if (currentLocation != null || destination != null) ...[
             const SizedBox(height: 14),
@@ -333,7 +365,10 @@ class _AssistantMessageCard extends StatelessWidget {
 }
 
 class _LocationRow extends StatelessWidget {
-  const _LocationRow({required this.label, required this.value});
+  const _LocationRow({
+    required this.label,
+    required this.value,
+  });
 
   final String label;
   final String value;
@@ -351,7 +386,10 @@ class _LocationRow extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: Text(value, style: const TextStyle(color: Color(0xFF12366B))),
+          child: Text(
+            value,
+            style: const TextStyle(color: Color(0xFF12366B)),
+          ),
         ),
       ],
     );
@@ -362,7 +400,10 @@ PageRoute<T> _fadeRoute<T>(Widget page) {
   return PageRouteBuilder<T>(
     pageBuilder: (context, animation, secondaryAnimation) => page,
     transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-        FadeTransition(opacity: animation, child: child),
+        FadeTransition(
+          opacity: animation,
+          child: child,
+        ),
     transitionDuration: const Duration(milliseconds: 420),
   );
 }
