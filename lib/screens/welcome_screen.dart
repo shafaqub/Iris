@@ -1,151 +1,230 @@
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../models/navigation_session.dart';
-import 'voice_assistant_screen.dart';
-
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({
-    required this.session,
-    this.onMicrophonePressed,
-    this.onMuteChanged,
+    required this.onCompleted,
     super.key,
   });
 
-  final NavigationSession session;
-  final ValueChanged<NavigationSession>? onMicrophonePressed;
-  final ValueChanged<bool>? onMuteChanged;
+  final VoidCallback onCompleted;
 
   @override
   State<WelcomeScreen> createState() => _WelcomeScreenState();
 }
 
-class _WelcomeScreenState extends State<WelcomeScreen> {
-  static const _navy = Color(0xFF12366B);
-  static const _blue = Color(0xFF1769D2);
-  static const _yellow = Color(0xFFFFC928);
+class _WelcomeScreenState extends State<WelcomeScreen>
+    with SingleTickerProviderStateMixin {
+  static const Color _navy = Color(0xFF102F66);
+  static const Color _blue = Color(0xFF2378DF);
+  static const Color _yellow = Color(0xFFFFD34D);
 
   Timer? _navigationTimer;
+  late final AnimationController _animationController;
+  late final Animation<double> _scaleAnimation;
 
   @override
   void initState() {
     super.initState();
-    _navigationTimer = Timer(const Duration(milliseconds: 5500), () {
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement<void, void>(
-        _fadeRoute(
-          VoiceAssistantScreen(
-            session: widget.session,
-            onMicrophonePressed: widget.onMicrophonePressed,
-            onMuteChanged: widget.onMuteChanged,
-          ),
-        ),
-      );
-    });
+
+    _animationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
+    )..repeat(reverse: true);
+
+    _scaleAnimation = Tween<double>(
+      begin: 0.95,
+      end: 1.04,
+    ).animate(
+      CurvedAnimation(
+        parent: _animationController,
+        curve: Curves.easeInOut,
+      ),
+    );
+
+    _navigationTimer = Timer(
+      const Duration(milliseconds: 2800),
+      () {
+        if (!mounted) return;
+        widget.onCompleted();
+      },
+    );
   }
 
   @override
   void dispose() {
     _navigationTimer?.cancel();
+    _animationController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F8FF),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 156,
-                    height: 156,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFFE9F2FF), Colors.white],
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: _blue.withValues(alpha: 0.13),
-                          blurRadius: 30,
-                          offset: const Offset(0, 14),
-                        ),
-                      ],
-                    ),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Icon(
-                          Icons.location_on_rounded,
-                          size: 100,
-                          color: _blue.withValues(alpha: 0.15),
-                        ),
-                        const Icon(
-                          Icons.assistant_navigation,
-                          size: 74,
-                          color: _navy,
-                        ),
-                        Positioned(
-                          right: 23,
-                          top: 21,
-                          child: Container(
-                            width: 22,
-                            height: 22,
-                            decoration: const BoxDecoration(
-                              color: _yellow,
-                              shape: BoxShape.circle,
-                            ),
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFFF7FAFF),
+              Color(0xFFEAF2FF),
+              Colors.white,
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 30),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Spacer(flex: 3),
+
+                    AnimatedBuilder(
+                      animation: _scaleAnimation,
+                      builder: (context, child) {
+                        return Transform.scale(
+                          scale: _scaleAnimation.value,
+                          child: child,
+                        );
+                      },
+                      child: Container(
+                        width: 174,
+                        height: 174,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(48),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color(0xFF3188F0),
+                              _navy,
+                            ],
                           ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: _blue.withValues(alpha: 0.24),
+                              blurRadius: 38,
+                              spreadRadius: 3,
+                              offset: const Offset(0, 16),
+                            ),
+                          ],
                         ),
-                      ],
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Container(
+                              width: 125,
+                              height: 125,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.3),
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                            const Icon(
+                              Icons.explore_rounded,
+                              size: 94,
+                              color: Colors.white,
+                            ),
+                            const Positioned(
+                              top: 27,
+                              right: 32,
+                              child: Icon(
+                                Icons.navigation_rounded,
+                                size: 31,
+                                color: _yellow,
+                              ),
+                            ),
+                            Positioned(
+                              bottom: 28,
+                              left: 34,
+                              child: Container(
+                                width: 12,
+                                height: 12,
+                                decoration: const BoxDecoration(
+                                  color: _yellow,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 32),
-                  Text(
-                    'Vision',
-                    style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                      color: _navy,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -1,
+
+                    const SizedBox(height: 35),
+
+                    const Text(
+                      'IRIS',
+                      style: TextStyle(
+                        fontSize: 48,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 8,
+                        color: _navy,
+                        height: 1.1,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Navigate with Confidence.',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: _navy.withValues(alpha: 0.82),
-                      fontWeight: FontWeight.w600,
+
+                    const SizedBox(height: 12),
+
+                    const Text(
+                      'Your Indoor Navigation Assistant',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF31547F),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 44),
-                  const SizedBox(
-                    width: 30,
-                    height: 30,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 3,
-                      color: _blue,
+
+                    const SizedBox(height: 12),
+
+                    Text(
+                      'Navigate with confidence.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: _navy.withValues(alpha: 0.65),
+                        letterSpacing: 0.3,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Your indoor guide is getting ready',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: _navy.withValues(alpha: 0.68),
+
+                    const Spacer(flex: 2),
+
+                    const SizedBox(
+                      width: 27,
+                      height: 27,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.8,
+                        color: _blue,
+                      ),
                     ),
-                  ),
-                ],
+
+                    const SizedBox(height: 16),
+
+                    Text(
+                      'Preparing your navigation experience...',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: _navy.withValues(alpha: 0.65),
+                      ),
+                    ),
+
+                    const Spacer(),
+                  ],
+                ),
               ),
             ),
           ),
@@ -153,21 +232,4 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       ),
     );
   }
-}
-
-PageRoute<T> _fadeRoute<T>(Widget page) {
-  return PageRouteBuilder<T>(
-    pageBuilder: (context, animation, secondaryAnimation) => page,
-    transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      final slide = Tween<Offset>(
-        begin: const Offset(0.04, 0),
-        end: Offset.zero,
-      ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic));
-      return FadeTransition(
-        opacity: animation,
-        child: SlideTransition(position: slide, child: child),
-      );
-    },
-    transitionDuration: const Duration(milliseconds: 450),
-  );
 }

@@ -34,6 +34,8 @@ class IrisVoiceService {
 
   final AudioRecorder _recorder = AudioRecorder();
 
+  final PositionService _positionService = PositionService();
+
   WebSocketChannel? _channel;
   AudioStreamPlayer? _player;
 
@@ -111,7 +113,6 @@ class IrisVoiceService {
         },
         onError: (error) {
           debugPrint('IRIS WebSocket error: $error');
-
           _sessionReady = false;
         },
         onDone: () {
@@ -124,8 +125,6 @@ class IrisVoiceService {
         },
       );
 
-      // Do not announce that Iris is ready just because the
-      // WebSocket connected. Wait for the server's session.updated.
       await _sessionReadyCompleter.future.timeout(
         const Duration(seconds: 20),
       );
@@ -160,7 +159,6 @@ class IrisVoiceService {
   }
 
   /// Sends an automatic navigation update to Iris.
-  /// The user does not need to say "Hey Iris" for these updates.
   Future<void> speakNavigationUpdate(String message) async {
     if (_disposed || !_sessionReady || _channel == null) {
       debugPrint('IRIS: cannot send update; session is not ready');
@@ -176,7 +174,6 @@ class IrisVoiceService {
     _lastNavigationMessage = text;
 
     if (_responseInProgress) {
-      // Keep only the latest update while Iris is speaking.
       _pendingNavigationMessage = text;
       return;
     }
@@ -253,7 +250,6 @@ $message
           await _startMicrophone();
         }
 
-        // Send any update that arrived before session readiness.
         final pending = _pendingNavigationMessage;
 
         if (pending != null && !_responseInProgress) {
@@ -342,6 +338,17 @@ WAKE PHRASE:
 - Respond: "I'm listening. Where would you like to go?"
 - If a destination is included in the same sentence, process it.
 
+CURRENT LOCATION:
+- When the user asks "Where am I?", "What is my location?",
+  "Where are we?", or asks where they are currently,
+  call get_current_location.
+- Do not guess the user's location.
+- Always use the latest location returned by that function.
+- If the function says the location is unavailable, explain
+  politely that you cannot determine their current location yet.
+- Do not read coordinates or technical information aloud.
+- Do not confuse the destination with the current location.
+
 DESTINATIONS:
 Computer Lab = LAB
 LC304, LC305, LC306, LC307, LC308
@@ -398,6 +405,18 @@ IMPORTANT:
           'model': 'grok-transcribe',
         },
         'tools': [
+          {
+            'type': 'function',
+            'name': 'get_current_location',
+            'description':
+                'Get the latest real-time indoor location of the user. '
+                'Call this whenever the user asks where they are.',
+            'parameters': {
+              'type': 'object',
+              'properties': {},
+              'required': [],
+            },
+          },
           {
             'type': 'function',
             'name': 'set_navigation_destination',
@@ -512,17 +531,92 @@ IMPORTANT:
     }
   }
 
+  /// Fetches the user's latest position directly from the backend.
+  /// Only the human-readable location is returned to Iris.
+  Future<Map<String, dynamic>> _getCurrentLocation() async {
+    try {
+      debugPrint('IRIS: requesting current location');
+
+      final position = await _positionService
+          .getPosition()
+          .timeout(const Duration(seconds: 8));
+
+      if (position == null) {
+        return {
+          'success': false,
+          'available': false,
+          'message':
+              'The current location is not available yet. '
+              'Tell the user you cannot determine their location right now.',
+        };
+      }
+
+      final location = position.location.trim();
+
+      if (location.isEmpty ||
+          location.toLowerCase() == 'unknown') {
+        return {
+          'success': false,
+          'available': false,
+          'message':
+              'The current location is not available yet. '
+              'Tell the user you cannot determine their location right now.',
+        };
+      }
+
+      debugPrint('IRIS: current location received: $location');
+
+      return {
+        'success': true,
+        'available': true,
+        'current_location': location,
+        'message': 'The user is currently at $location.',
+      };
+    } catch (error) {
+      debugPrint('IRIS LOCATION ERROR: $error');
+
+      return {
+        'success': false,
+        'available': false,
+        'message':
+            'The current location could not be retrieved. '
+            'Tell the user that their location is temporarily unavailable.',
+      };
+    }
+  }
+
   Future<void> _handleFunctionCall(
     Map<String, dynamic> event,
   ) async {
-    if (event['name'] != 'set_navigation_destination') return;
-
+    final functionName = event['name']?.toString();
     final callId = event['call_id']?.toString();
 
     if (callId == null || callId.isEmpty) return;
 
     await _pauseMicrophone();
 
+    // Handle the current-location request.
+    if (functionName == 'get_current_location') {
+      final result = await _getCurrentLocation();
+
+      _sendFunctionOutput(
+        callId: callId,
+        result: result,
+      );
+
+      return;
+    }
+
+    // Handle destination selection.
+    if (functionName == 'set_navigation_destination') {
+      await _handleDestinationCall(event, callId);
+    }
+  }
+
+  Future<void> _handleDestinationCall(
+    Map<String, dynamic> event,
+    String callId,
+  ) async {
     Map<String, dynamic> result;
 
     try {
@@ -570,7 +664,6 @@ IMPORTANT:
         'message': 'Navigation started to $destination.',
       };
 
-      // A new destination starts a new guidance sequence.
       _lastNavigationMessage = null;
       _pendingNavigationMessage = null;
 
@@ -586,6 +679,16 @@ IMPORTANT:
       };
     }
 
+    _sendFunctionOutput(
+      callId: callId,
+      result: result,
+    );
+  }
+
+  void _sendFunctionOutput({
+    required String callId,
+    required Map<String, dynamic> result,
+  }) {
     _send({
       'type': 'conversation.item.create',
       'item': {

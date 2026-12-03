@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'models/navigation_session.dart';
 import 'screens/floor_map_screen.dart';
+import 'screens/welcome_screen.dart';
 import 'services/voice_service.dart';
 
 void main() {
@@ -19,13 +20,14 @@ class IndoorNavigationApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Vision',
+      title: 'Iris',
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF1769D2),
-          primary: const Color(0xFF1769D2),
-          secondary: const Color(0xFFFFC928),
+          seedColor: const Color(0xFF2378DF),
+          primary: const Color(0xFF2378DF),
+          secondary: const Color(0xFFFFD34D),
+          surface: const Color(0xFFF7FAFF),
         ),
       ),
       home: const IrisMapHost(),
@@ -42,14 +44,15 @@ class IrisMapHost extends StatefulWidget {
 
 class _IrisMapHostState extends State<IrisMapHost> {
   late final IrisVoiceService _iris;
+
   final NavigationSession _session = NavigationSession();
 
+  bool _showSplash = true;
   bool _starting = false;
   bool _started = false;
   bool _muted = false;
   bool _disposed = false;
 
-  // Keep the latest announcement until Iris is ready.
   String? _pendingNavigationAnnouncement;
 
   String _status = 'Starting Iris...';
@@ -61,16 +64,26 @@ class _IrisMapHostState extends State<IrisMapHost> {
     _iris = IrisVoiceService(
       onDestinationSet: _onDestinationSet,
     );
+  }
 
+  // Called when the splash screen finishes.
+  void _onSplashCompleted() {
+    if (!mounted || _disposed || !_showSplash) return;
+
+    setState(() {
+      _showSplash = false;
+    });
+
+    // Start Iris after the navigation screen is displayed.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
+      if (mounted && !_disposed) {
         unawaited(_startIris());
       }
     });
   }
 
   Future<void> _startIris() async {
-    if (_starting || _started || !mounted) return;
+    if (_starting || _started || !mounted || _disposed) return;
 
     setState(() {
       _starting = true;
@@ -89,7 +102,7 @@ class _IrisMapHostState extends State<IrisMapHost> {
 
       debugPrint('IRIS: automatic startup successful');
 
-      // Deliver any announcement received while connecting.
+      // Deliver the latest announcement received while connecting.
       final pending = _pendingNavigationAnnouncement;
       _pendingNavigationAnnouncement = null;
 
@@ -148,7 +161,6 @@ class _IrisMapHostState extends State<IrisMapHost> {
   Future<void> _announceNavigation(String message) async {
     if (!mounted || _disposed || message.trim().isEmpty) return;
 
-    // Save the latest message if Iris is still connecting.
     if (!_started) {
       _pendingNavigationAnnouncement = message;
       debugPrint('IRIS: navigation announcement queued');
@@ -194,6 +206,14 @@ class _IrisMapHostState extends State<IrisMapHost> {
 
   @override
   Widget build(BuildContext context) {
+    // First show the branded splash screen.
+    if (_showSplash) {
+      return WelcomeScreen(
+        onCompleted: _onSplashCompleted,
+      );
+    }
+
+    // After splash, show the actual indoor navigation interface.
     return Stack(
       children: [
         FloorMapScreen(
@@ -207,15 +227,25 @@ class _IrisMapHostState extends State<IrisMapHost> {
           right: 12,
           child: SafeArea(
             child: Container(
+              constraints: const BoxConstraints(maxWidth: 260),
               padding: const EdgeInsets.symmetric(
                 horizontal: 12,
                 vertical: 9,
               ),
               decoration: BoxDecoration(
-                color: _started
-                    ? const Color(0xFF176B35)
-                    : Colors.black87,
+                color: _muted
+                    ? const Color(0xFF555555)
+                    : _started
+                        ? const Color(0xFF176B35)
+                        : const Color(0xFF12366B),
                 borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.12),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -230,14 +260,18 @@ class _IrisMapHostState extends State<IrisMapHost> {
                     color: Colors.white,
                   ),
                   const SizedBox(width: 7),
-                  Text(
-                    _starting
-                        ? 'Connecting Iris...'
-                        : _status,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Text(
+                      _starting
+                          ? 'Connecting Iris...'
+                          : _status,
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
