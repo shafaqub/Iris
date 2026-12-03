@@ -106,22 +106,6 @@ The Flutter position service uses `localhost:5000` for web and `10.0.2.2:5000` f
 
 Nine destination areas do not require nine beacons. These six entries are reference points. The current map painter draws the floor, route, destination and user marker; it does not draw beacon markers.
 
-## API overview
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/` | Health/message |
-| GET | `/api/map` | Map dimensions, rooms, doors, corridor |
-| POST | `/api/ble/detection` | Submit beacon IDs and RSSI |
-| GET | `/api/position/:deviceId` | Read position and signal age |
-| POST | `/api/position/:deviceId/manual` | Set manual x/y position |
-| POST | `/api/position/:deviceId/mode` | Select `ble` or `keyboard` |
-| POST | `/api/navigation/:deviceId/destination` | Set destination and calculate route |
-| GET | `/api/navigation/:deviceId` | Read navigation status |
-| DELETE | `/api/navigation/:deviceId/destination` | Cancel destination |
-| POST | `/api/ai/session` | Request temporary xAI client token |
-
-See [API Reference](docs/API_REFERENCE.md) for examples.
-
 ## Documentation
 - [Project description](docs/PROJECT_DESCRIPTION.md)
 - [Setup guide](docs/SETUP_GUIDE.md)
