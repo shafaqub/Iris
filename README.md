@@ -126,6 +126,7 @@ See [API Reference](docs/API_REFERENCE.md) for examples.
 - [Project description](docs/PROJECT_DESCRIPTION.md)
 - [Setup guide](docs/SETUP_GUIDE.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Project Demo Video](/ProjectDemo.mp4)
 
 ## Security and safety
 Keep the permanent API key in the ignored local `.env` file. Never commit secrets or put the permanent xAI key in Flutter source. Microphone use should be explained to testers and require consent. This prototype is not certified for life-safety navigation.
