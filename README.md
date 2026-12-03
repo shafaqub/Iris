@@ -113,11 +113,6 @@ Nine destination areas do not require nine beacons. These six entries are refere
 - [Project Demo Video](/ProjectDemo.mp4)
 - [Poster](/Poster.png)
 
-## Security and safety
-Keep the permanent API key in the ignored local `.env` file. Never commit secrets or put the permanent xAI key in Flutter source. Microphone use should be explained to testers and require consent. This prototype is not certified for life-safety navigation.
-
-## Limitations and future work
-Physical BLE trials, beacon surveying/calibration, beacon-marker visualization, measured route distances, signal-loss validation and accessibility testing with blind and low-vision users remain important next steps. See [Testing and limitations](docs/TESTING_AND_LIMITATIONS.md).
 
 ## License
 No license is declared in this repository. Do not assume unrestricted reuse rights unless a license is added.
